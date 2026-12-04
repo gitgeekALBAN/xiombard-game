@@ -75,7 +75,7 @@ the run can be lost. Every number is in `src/shared/tuning.js` (`TUNING`): chang
   first help a stirring grave (+25% speed each).
 - **Specials** are delivered bodies that got up: every body not in a filled grave at sunset (on a table, in a closed
   coffin, on the ground; not in the hearse) rises where it lies; a grave with a mistake in it (no happy ghost: wrong
-  name, outfit, charm, nails or candles, or no candles) is dug out over 20 s. A happy ghost's grave is safe. Specials
+  name, outfit, charm or candles, or no candles; nails do not count) is dug out over 20 s. A happy ghost's grave is safe. Specials
   are green and glow, wear what they were buried in with their toe tag's name over the head, take 3 hits, walk 1.3x
   faster, hit gates harder, and beaten they fall as a body with their note: bury them again, or they rise again the
   next sunset. One that gets up indoors walks out of the south door first (along the hall's walkway) and then goes on
