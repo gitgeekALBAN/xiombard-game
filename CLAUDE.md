@@ -8,23 +8,32 @@ By day a closed hearse parks at the morgue's hatch (a plate by the hatch counts 
 drawn). The morgue is a long office with work stations, and the laying-to-rest chain runs through them: take the body
 in at the hatch onto the intake table (E, only onto a clear table) → its **delivery note** comes with it: a physical
 card (`note` entity) with the name, the outfit, the charm for the blessing and the candles; pick it up to read it, carry
-it, put it anywhere → lay the body on the registry desk, E writes its name tag → on the dressing table, E opens the
+it, put it anywhere → lay the body on the registry desk, E offers four names that look alike (`similarNames` in
+`rng.js`: 1-4 or a tap; hold F to write it again) and the one picked goes on a **toe tag** at the right foot (a sprite with
+the name as written, right or wrong: `toeTag` in `view.js`) → on the dressing table, E opens the
 outfit choice (keys 1-5 or tap; hold F to change later) → on the **chapel** bier (south-west corner), E takes the charms,
 the wheel / keys 1-4 / a tap pick one, E hums the blessing for 3 s (`RITES`: four made-up charms — never real religious
-symbols) → lay it in the coffin from the stockroom on the stock table (by the south door) → close the lid (F) →
-optionally nail it shut (F, 4 nails, a hammer blow per nail) → carry it out the south door to a dug grave → fill it → E
+symbols) → lay it in the coffin from the stockroom on the stock table (along the south wall by the door) → close the
+lid (F) → optionally nail it shut (F, 4 nails, a hammer blow per nail; the digger holds a hammer instead of the shovel
+while nailing or repairing) → carry it out the south door to a dug grave → fill it → E
 at the headstone: **candles** (color 1-3, count by wheel, E lights them; `CANDLES`).
 **Morgue layout (decided 2026-11-26):** the hatch and intake table are at the east end, the stock table at the other end
 of the chain by the south door: about 8-10 s of walking with a body, so a crew splits the stations and throws bodies on
-(a thrown body is caught by a friend with free hands, or laid out by a free table it lands on: `throwCatch`).
+(a thrown body is caught by a friend with free hands, or laid out by a free table or an open coffin it lands on:
+`throwCatch`).
 A digger's painted face follows what they do (`moodOf` in the sim, `crewMood` in `chars/material.js`): calm walking
 about; focused (a squint, the tip of the tongue out) carrying or working; straining (flushed, eyes popping, teeth
 gritted, sweat flying) under a coffin or a crocodile alone; angry while swinging the shovel. `?mood=0..3` forces one.
-When the candles are lit (the last step) a **ghost** leaves the grave (`view/ghost.js`): happy when name tag, outfit,
-blessing, nails and the candles were all right, sad when anything was missed (relighting candles later sends no second ghost).
-**Controls (decided):** only E picks things up and puts them down (stations too); the left mouse button only swings the
-shovel (on a touch screen GRAB does both). Anything thrown that hits someone knocks a digger off their feet (friends
-too) and stuns a zombie or a crocodile for a few seconds — stars over the head — without hurting it (`checkThrown`).
+When the candles are lit (the last step) a **ghost** leaves the grave (`view/ghost.js`): happy when the toe tag,
+outfit, blessing and the candles were all right, sad when anything was missed (relighting candles later sends no second
+ghost). Nails are not part of it (decided 2026-12-04, as in the spec): a nailed coffin makes a bad grave dig out twice as
+slowly. A burial left unfinished sends its ghost off at nightfall, sad: out of the body, or out of a grave whose candles
+were never lit.
+**Controls (decided):** only E picks things up and puts them down (stations too); the left mouse button swings the
+shovel, or digs while you stand at a plot to dig or fill (on a touch screen GRAB does both). A shovel blow knocks any
+digger in its arc off their feet, friends too (`landWhack`). Anything thrown that hits someone knocks a digger off their
+feet (a thrown body is caught instead) and stuns a zombie or a crocodile for a few seconds — stars over the head —
+without hurting it (`checkThrown`).
 **Odd deliveries** (`ODDITIES`, entity kind `item`): now and then the hearse brings a bag of gold, a bag of suspicious
 white powder, a dead crocodile or a live one instead of a body. Each belongs at one of two windows in the office end of
 the morgue (`MORGUE.windows`: Lost & Found, Police!). The windows are shut: E at the counter rings the bell, the clerk
@@ -44,7 +53,8 @@ state), wherever you are. **A blessing can be redone:** with a blessed body on t
 **The loop (decided 2026-11-26, the "Coffin Crew" spec, iteration 1):** the day presses with time, the night matters, and
 the run can be lost. Every number is in `src/shared/tuning.js` (`TUNING`): change it there, not where it is used.
 - **Bodies:** the hearse comes once a day with day + players - 1 bodies (bots do not count, `crewSize`); only what the
-  coach (6) cannot hold comes on a second trip. What is still aboard at nightfall rides back and comes tomorrow. The
+  coach (6) cannot hold comes on a second trip. What is still aboard at nightfall the driver dumps on the verge by the
+  hatch, with their notes (`dumpCargo`), and it gets up with the rest: leaving them aboard dodges nothing. The
   task list shows "Buried X of Y" (Y counted live: `dayTotal`); burying all of them pays $15 (`payQuota`, the reward
   card). The NO DELIVERY button keeps today's hearse away; its load comes tomorrow.
 - **Day length** 2:30 + 1:30 per day, at most 8:00; the night 1:20. A minute before sunset: the sky reddens toward dusk,
@@ -59,17 +69,20 @@ the run can be lost. Every number is in `src/shared/tuning.js` (`TUNING`): chang
   out on the road and the run is lost (`lose`): after 2.5 s "Zombies in town" with days survived and bodies buried,
   and Restart for the host (a new `Sim` with the same crew; guests are welcomed into it).
 - **Normal zombies** come up by the old headstones inside the fence (`ZOMBIE_SPAWNS`: never outside the fence, never in
-  the morgue, never within 3 m of a digger): 4 + 2 per day + 2 per extra player, in 4 waves 20 s apart. They go for
-  the nearest gate, attack a digger closer than 4 m and give up past 8 m, take 2 shovel hits and crumble to dust
-  (no body). Some first help a stirring grave (+25% speed each).
+  the morgue, never within 3 m of a digger): 14 + 4 per day + 4 per extra player since the first playtest (many, from
+  the first night), in 4 waves 20 s apart, all at one pace whatever they look like. They go for the nearest gate,
+  attack a digger closer than 4 m and give up past 8 m, fall to one shovel hit and crumble to dust (no body). Some
+  first help a stirring grave (+25% speed each).
 - **Specials** are delivered bodies that got up: every body not in a filled grave at sunset (on a table, in a closed
   coffin, on the ground; not in the hearse) rises where it lies; a grave with a mistake in it (no happy ghost: wrong
   name, outfit, charm, nails or candles, or no candles) is dug out over 20 s. A happy ghost's grave is safe. Specials
-  are green and glow, wear what they were buried in with their name tag over the head, take 5 hits, walk 1.3x faster,
-  hit gates harder, and beaten they fall as a body with their note: bury them again, or they rise again the next
-  sunset. The grave they left stays dug. A body outside the fence at sunset walks off to town: lost.
-- Gate damage per blow is lower than the spec's start values (1 and 2.5 every 3 s instead of 2 and 5 every 1.5 s): with
-  those a gate fell in the first night with nobody defending; now an idle crew of one or two loses on night 3.
+  are green and glow, wear what they were buried in with their toe tag's name over the head, take 3 hits, walk 1.3x
+  faster, hit gates harder, and beaten they fall as a body with their note: bury them again, or they rise again the
+  next sunset. One that gets up indoors walks out of the south door first (along the hall's walkway) and then goes on
+  like the rest. The grave they left stays dug. A body outside the fence at sunset walks off to town: lost ("Body
+  outside the fence!" every 15 s through the last minute).
+- Gate damage is the spec's: 2 per blow from a normal, 5 from a special, every 1.5 s. Nobody defending loses on the
+  first night; a crew whacking them keeps the gates up (measured with a scripted defender: alone it loses on night 5).
 - A shovel hit knocks a zombie back about 1 m and floors it for 1.5 s; a zombie's hit floors a digger for 2.5 s.
 - **Plots:** two rows of five are marked at the start (`PLOT_ROWS` has four); a morning with more bodies due than free
   plots marks the next row, further from the morgue (`markRow`). The old headstones moved to the back of the yard.
@@ -87,8 +100,8 @@ keeps it away today and its load comes tomorrow. Between deliveries it waits far
 By **night** zombies come (see the loop above). They step in bear traps; a zombie's hit infects with a 20% chance (only
 the bitten player sees it; what infection does next is to come, see the concept doc). When a special digs itself out, a
 fresh copy of its note lies by the grave. The crew whacks them with shovels (a click with empty hands). At dawn normals
-crumble; specials lie down, still unburied. The fence sections no longer take damage (zombies go for the gates); it can
-still be patched (1 board + 2 nails), a trap fixed for 2 nails. 3 AI bot teammates join by default (`?bots=0..5`). For now they are
+crumble; specials lie down, still unburied. The fence sections no longer take damage (zombies go for the gates) and offer no repairs;
+a trap is fixed for 2 nails. 3 AI bot teammates join by default (`?bots=0..5`). For now they are
 off duty: they walk out and stand east of the morgue (`doStand` in `bots.js`). `?botwork` puts them to work on the old
 chain; they have not learned the registry desk and the dressing table yet.
 Art direction: cartoony, gloomy storybook (Tim Burton-ish *mood*): stripes, crooked shapes, big heads, purple night,
@@ -103,7 +116,10 @@ shows one part alone on grey. The key casts real shadows day and night: `view/su
 (2048², ±34 m around the camera's focus, texel-snapped) and every painted material reads it (`sunShadow`; a new lit
 material must call `shareLight(m)`). The ground, plants, backdrop, sky, ink hulls and anything transparent do not
 cast; characters cast through their own skinned depth material (`userData.depthMat`) and are lit by the same rig
-(`uRig` in `chars/material.js`). Inspired by the mood only — never copy characters or designs from existing films/games.
+(`uRig` in `chars/material.js`). The sun and the moon cross the sky through their half of the day (`setSkyArc` in
+`toon.js`, decided 2026-12-04): at the middle they stand where the guide puts them (`SUN_AZ`, `MOON_DIR`), lower and
+swung to the side before and after; the key light and the shadows follow. Inspired by the mood only — never copy
+characters or designs from existing films/games.
 
 Built on **three.js** + **Vite**, published to **GitHub Pages**.
 Live: https://gitgeekalban.github.io/xiombard-game/
@@ -123,7 +139,8 @@ Live: https://gitgeekalban.github.io/xiombard-game/
 - `src/view/view.js` — renders entities from transform snapshots (same path for host and guests), plots, camera, labels.
 - `src/view/models.js` — every mesh model built from primitives in code (coffins, truck, headstones, trees, the shovel).
   The truck is a covered hearse (`models/truck.js`): the old pickup's cab in front of a closed coach with curtained oval
-  windows, a railed roof and two rear doors (rig 5 and 6 in `paint-props.js`) that swing open while it waits at the hatch.
+  windows, a railed roof, two rear doors (rig 5 and 6 in `paint-props.js`, kept shut) and a side door toward the morgue
+  (rig 7) that swings open while it waits at the hatch.
   The coach's sides and roof are colliders in `TRUCK.boxes`; the load rides inside and leaves only through the hatch.
 - New models follow one routine: screenshot the current one from fixed cameras (`view.debugCam`), turn the shots into
   concept art (front, side, rear, top and three-quarter views) with an image model, then build it in code from the sheet.

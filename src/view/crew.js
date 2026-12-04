@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Character } from '../chars/index.js';
 import { CP, NCREW, shovelHoldDir } from '../shared/crew.js';
 import { keyLight } from '../shaders/toon.js';
-import { buildShovel } from './models/shovel.js';
+import { buildShovel, buildHammer } from './models/shovel.js';
 import { buildCharmStack } from './models/charms.js';
 
 // One character in the game (a digger of the crew, a zombie, a dog, or a body waiting to be buried): six empty
@@ -29,6 +29,12 @@ export function buildCrew(rig, opts = {}) {
     shovel.quaternion.copy(mount);
     groups[CP.armR].add(shovel);
     groups[CP.armR].userData.shovel = shovel;
+    // the hammer takes the shovel's place while they nail a lid or repair a gate
+    const hammer = buildHammer();
+    hammer.position.copy(shovel.position); hammer.quaternion.copy(shovel.quaternion);
+    hammer.visible = false;
+    groups[CP.armR].add(hammer);
+    groups[CP.armR].userData.hammer = hammer;
     // the chapel's charms, a stack of discs in the same mitten, shown instead of the shovel while held (see setState and
     // frame in view.js: it is kept upright and facing where the digger faces)
     const charm = buildCharmStack();

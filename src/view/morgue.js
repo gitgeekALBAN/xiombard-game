@@ -26,7 +26,9 @@ export function buildMorgue(scene, batch) {
   // walls (the colliders' own boxes), with a slight crooked lean
   for (const b of morgueBoxes(false)) w(G.box, plaster, M(b.c, [0, 0, R.range(-0.012, 0.012)], [b.h[0] * 2, b.h[1] * 2, b.h[2] * 2]), 0.014);
   // corner posts, posts along the long walls, and a beam along their tops
-  for (const x of [Mg.x0, Mg.x1, -6.5, 6.5]) for (const z of [Mg.z0, Mg.z1]) w(G.box, MAT.woodDark, M([x, Mg.h / 2, z], [0, 0, R.range(-0.03, 0.03)], [0.22, Mg.h + 0.1, 0.22]), 0.016);
+  // (posts stand clear of the door and the hatch: none in an opening)
+  const clear = (x, z) => !((z === Mg.z1 && x > Mg.hatch[0] - 0.3 && x < Mg.hatch[1] + 0.3) || (z === Mg.z0 && x > Mg.door[0] - 0.3 && x < Mg.door[1] + 0.3));
+  for (const x of [Mg.x0, Mg.x1, -6.5, 6.5, 8.6]) for (const z of [Mg.z0, Mg.z1]) if (clear(x, z) && !(x === 8.6 && z === Mg.z0)) w(G.box, MAT.woodDark, M([x, Mg.h / 2, z], [0, 0, R.range(-0.03, 0.03)], [0.22, Mg.h + 0.1, 0.22]), 0.016);
   for (const z of [Mg.z0, Mg.z1]) w(G.box, MAT.boardDark, M([cx, Mg.h - 0.06, z], [0, 0, 0.01], [wd + 0.3, 0.14, 0.3]), 0.016);
   w(G.box, floor, M([cx, 0.012, cz], [0, 0, 0], [wd, 0.024, dp]), 0);
   // tie beams across the hall

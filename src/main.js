@@ -8,6 +8,7 @@ import { OUTFITS, RITES, CANDLES, MAX_CANDLES } from './shared/layout.js';
 import { drawCharm } from './view/models/charms.js';
 import { createBots } from './sim/bots.js';
 import { warmUp } from './view/warmup.js';
+import { setSkyArc } from './shaders/toon.js';
 
 const $ = (id) => document.getElementById(id);
 // which build is this? Shown at the bottom edge, on the menu and in the game (see build-info.js); the middle of the
@@ -94,7 +95,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') input.fl++;
   if (e.code === 'KeyU') input.us++; // unstick: wriggle out of whatever you got wedged in
   const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
-  if (digit && choosing && +digit[1] <= OUTFITS.length) pickOutfit(+digit[1] - 1);
+  if (digit && choosing && +digit[1] <= choiceN) pickOutfit(+digit[1] - 1); // an outfit or a name: the host knows which choice is open
   else if (digit && myCharm >= 0 && +digit[1] <= RITES.length) pickCharm(+digit[1] - 1);
   else if (digit && myCandles && +digit[1] <= CANDLES.length) setCandles(+digit[1] - 1, myCandles[1]);
   if (e.code === 'KeyH') ui.toggleHelp();
@@ -286,24 +287,31 @@ function renderCard(me) {
   const closed = c.stage === 'closed' || c.stage === 'nailed', dressed = c.outfit !== 'Plain shroud';
   el.innerHTML = `<h3>DELIVERY NOTE</h3><div class="who">${escapeHtml(c.name)}</div><div>wants: ${escapeHtml(c.suit.toLowerCase())}</div>`
     + `<div>blessing: ${escapeHtml(c.rite)} · candles: ${escapeHtml(c.cand)}</div><ul>`
-    + li(c.tagOk, c.tag ? `name tag: ${escapeHtml(c.tag)}` : 'register at the desk (name tag)', c.tag && !c.tagOk)
+    + li(c.tagOk, c.tag ? `toe tag: ${escapeHtml(c.tag)}` : 'registry desk: the toe tag', c.tag && !c.tagOk)
     + li(c.suitOk, dressed ? `wearing: ${escapeHtml(c.outfit.toLowerCase())}` : 'dress at the dressing table', dressed && !c.suitOk)
     + li(c.riteOk, c.blessed ? `blessed with the ${escapeHtml(c.blessed)}` : 'bless them at the chapel', c.blessed && !c.riteOk)
-    + li(c.stage === 'coffin' || closed, 'in a coffin') + li(closed, 'lid closed') + li(c.stage === 'nailed', 'nailed shut (calms them)')
+    + li(c.stage === 'coffin' || closed, 'in a coffin') + li(closed, 'lid closed') + li(c.stage === 'nailed', 'nailed shut (a bad grave digs out slower)')
     + li(false, 'buried, then candles at the headstone') + '</ul>'
     + (live ? '' : `<span class="pinned">the last note you saw · ${touch.active ? 'NOTE' : 'N'} to put it away</span>`);
 }
 
 // The outfit choice at the dressing table: a list of the outfits, picked with keys 1-5 or a tap.
+// The outfit choice (dressing table) and the name choice (registry desk) share one panel: keys 1-5 or a tap.
+let choiceKey = '', choiceN = 0;
 function renderWardrobe(me) {
-  const open = !!(me && me.choose);
+  const names = me && me.nm, open = !!(me && (me.choose || names));
+  const key = names ? 'n:' + names.join('|') : open ? 'outfits' : '';
   const el = $('wardrobe');
-  if (open === choosing && el.childElementCount) return;
   choosing = open;
+  if (key === choiceKey) return;
+  choiceKey = key;
   el.classList.toggle('show', open);
-  if (!open || el.childElementCount) return;
-  el.innerHTML = '<h3>DRESS THEM IN</h3>' + OUTFITS.map((o, i) => `<button data-i="${i}"><kbd>${i + 1}</kbd>${escapeHtml(o.label)}</button>`).join('')
-    + `<small>${touch.active ? 'THROW to cancel' : 'Q to cancel'}</small>`;
+  el.innerHTML = '';
+  if (!open) return;
+  const items = names || OUTFITS.map((o) => o.label);
+  choiceN = items.length;
+  el.innerHTML = `<h3>${names ? 'WRITE ON THE TOE TAG' : 'DRESS THEM IN'}</h3>` + items.map((t, i) => `<button data-i="${i}"><kbd>${i + 1}</kbd>${escapeHtml(t)}</button>`).join('')
+    + `<small>${names ? 'check the name on the note · ' : ''}${touch.active ? 'THROW to cancel' : 'Q to cancel'}</small>`;
   for (const b of el.querySelectorAll('button')) b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); pickOutfit(+b.dataset.i); });
 }
 
@@ -357,7 +365,8 @@ function applyState(st) {
   { const me = st.players.find((p) => p.id === myId), inf = !!(me && me.inf); document.body.classList.toggle('infected', inf); } // only my own bite shows (the task list says it too)
   document.body.classList.toggle('choosing', choosing || myCharm >= 0 || !!myCandles); // a choice is open: the hint line steps aside
   if (st.phase) {
-    const [night, left, day, light, zombies, warn] = st.phase;
+    const [night, left, day, light, zombies, warn, arc = 0.5] = st.phase;
+    setSkyArc(arc, !!night); // the sun and the moon cross the sky through their half
     // the last minute before sunset: the sky reddens toward dusk (the sim's own twilight takes over at the end)
     view.setDay?.(warn ? Math.min(light, 0.5 + 0.5 * Math.max(0, (left - 10) / 50)) : light);
     sunsetLeft = warn ? left : -1;
@@ -401,7 +410,7 @@ function sunsetDrum(dt) {
   if (drumAcc >= 0.3 + 0.7 * Math.min(1, sunsetLeft / 60)) { drumAcc = 0; sfx('drum'); }
 }
 // Hints are written by the host in keyboard terms; on a touch screen show the button names instead.
-const TOUCH_WORDS = [[/Hold F/g, 'Hold WORK'], [/\bE:/g, 'GRAB:'], [/keys 1-5 · Q to cancel/g, 'tap one · THROW to cancel'], [/Right-click to throw/g, 'THROW to throw'], [/E to pick up/g, 'Tap GRAB'], [/E to drop/g, 'GRAB to drop'], [/Click to whack/g, 'Tap GRAB to whack'],
+const TOUCH_WORDS = [[/Hold F/g, 'Hold WORK'], [/\bE:/g, 'GRAB:'], [/keys 1-[45] · Q to cancel/g, 'tap one · THROW to cancel'], [/Right-click to throw/g, 'THROW to throw'], [/E to pick up/g, 'Tap GRAB'], [/E to drop/g, 'GRAB to drop'], [/Click to whack/g, 'Tap GRAB to whack'],
   [/Click to drop/g, 'GRAB to drop'], [/Press R/g, 'Tap LIMP']];
 const hintText = (h) => (touch.active ? TOUCH_WORDS.reduce((t, [re, w]) => t.replace(re, w), h) : h);
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

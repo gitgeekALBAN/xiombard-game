@@ -10,7 +10,7 @@ import {
   GATES, GATE_HALF, gateNear, ZOMBIE_SPAWNS, PLOT_ROWS,
 } from '../shared/layout.js';
 import { TUNING } from '../shared/tuning.js';
-import { rng, corpseName } from '../shared/rng.js';
+import { rng, corpseName, similarNames } from '../shared/rng.js';
 
 // Host-authoritative simulation. Only the host runs this; clients render its snapshots.
 const G_GROUND = 1, G_PLAYER = 2, G_PROP = 4, G_TRUCK = 8, G_ZOMBIE = 0x400;
@@ -31,7 +31,7 @@ export const TRAIN = 2 * (COFFIN.hz + END_FWD); // how far apart two diggers sta
 // The shift has two halves. By day the truck delivers and the crew buries. At night nothing is delivered: zombies
 // climb out of the ground, every body left unburied gets up too, and the crew defends the yard with shovels.
 const TWILIGHT = 10;        // seconds; the light fades over the last TWILIGHT of each half (lengths: TUNING.dayLen / nightLen)
-const MAX_ZOMBIES = 24;     // visitors on the yard at once
+const MAX_ZOMBIES = 40;     // visitors on the yard at once
 const RISE_TIME = 1.6;      // seconds a zombie takes to climb out of the ground
 const SWING_TIME = 0.45;    // a shovel swing; the blow lands a third of the way in
 const BITE_INFECT = 0.2;    // chance that a zombie's hit infects the digger
@@ -164,7 +164,7 @@ export class Sim {
     return this.ents.map((e) => ({
       id: e.id, kind: e.kind, seed: e.seed || 0, color: e.color || '', name: e.name || '', look: e.look ?? -1,
       // what the view rebuilds a model for: a body's clothes and name tag, a coffin's lid (1 closed, 2 nailed)
-      outfit: e.kind === 'corpse' ? e.outfit || 'shroud' : undefined, tag: e.kind === 'corpse' && e.tag ? 1 : 0, lid: e.kind === 'coffin' ? e.lid || 0 : 0,
+      outfit: e.kind === 'corpse' ? e.outfit || 'shroud' : undefined, tag: e.kind === 'corpse' && e.tag ? 1 : 0, tagText: e.kind === 'corpse' ? e.tag || '' : undefined, lid: e.kind === 'coffin' ? e.lid || 0 : 0,
       // a delivery note: what is written on it (name and seed are above)
       note: e.kind === 'note' ? [e.suit, e.rite, e.cand.c, e.cand.n] : undefined,
     }));
@@ -549,7 +549,7 @@ export class Sim {
     return st.act === 'dig' || st.act === 'fill';
   }
   toRagdoll(p, extra) {
-    p.choose = null;
+    p.choose = null; p.naming = null;
     p.digging = false; p.work = 0; p.workKey = ''; // a knock interrupts any work
     if (p.rag) return;
     this.drop(p);
@@ -946,7 +946,7 @@ export class Sim {
     this.score += 1 + (named ? 1 : 0) + (dressed ? 1 : 0) + (nailed ? 1 : 0) + (blessed ? 1 : 0);
     this.emit('sfx', { name: 'bury', pos: [plot.x, 0, plot.z] });
     // the ghost waits for the candles, the last step (see candleKey): this is what it knows so far
-    plot.ritesOk = named && dressed && blessed && nailed;
+    plot.ritesOk = named && dressed && blessed; // nails are not a mistake: they make a bad grave dig out slower
     plot.ghostGone = false;
     plot.happy = false; plot.rising = null;
     this.emit('toast', { text: `R.I.P. ${plot.name}`, pos: [plot.x, 2.3, plot.z], big: true });
@@ -1108,12 +1108,7 @@ export class Sim {
         return this.nails >= 2 ? { act: 'repair', trap: i, hint: `Hold F to fix the trap (2 of ${this.nails} nails)` } : { act: null, hint: 'This trap needs 2 nails to fix.' };
       }
     }
-    if (Math.abs(q.x) < FENCE - 2.3 && Math.abs(q.z) < FENCE - 2.3) return null;
-    const i = this.fenceNear(q);
-    if (i < 0 || this.fence[i].hp >= FENCE_HP) return null;
-    return this.boards >= 1 && this.nails >= 2
-      ? { act: 'repair', fence: i, hint: this.fence[i].hp > 0 ? 'Hold F to patch the fence (1 board, 2 nails)' : 'Hold F to rebuild the fence (1 board, 2 nails)' }
-      : { act: null, hint: 'The fence needs 1 board and 2 nails.' };
+    return null; // the fence takes no damage any more (the zombies go for the gates)
   }
   repair(w) {
     if (w.trap !== undefined) {
@@ -1164,6 +1159,8 @@ export class Sim {
     if (rt && rt.act) return rt;
     const dr = this.stationBody(p, MORGUE.dress);
     if (dr && dr.outfit !== 'shroud' && !p.choose) return { act: 'redress', body: dr, hint: 'Hold F to change their clothes' };
+    const rg = this.stationBody(p, MORGUE.desk);
+    if (rg && rg.tag && !p.naming) return { act: 'retag', body: rg, hint: 'Hold F to write the toe tag again' };
     // a blessing gone wrong (or a change of mind): hold F at the bier to take the charms again
     const bl = this.nearStation(p, MORGUE.chapel) && !p.grab && p.charm < 0 && !p.chant && this.stationBody(p, MORGUE.chapel);
     if (bl && bl.blessed) return { act: 'rebless', body: bl, hint: 'Hold F to bless them again' };
@@ -1193,9 +1190,10 @@ export class Sim {
       const q = w.coffin ? w.coffin.body.position : p.body.position;
       this.hammer(p, h, [q.x, q.y, q.z]);
     }
-    if (p.work < (w.act === 'redress' || w.act === 'rebless' ? 0.5 : w.act === 'lid' ? 1 : w.act === 'repair' ? 2 : 1.6)) return;
+    if (p.work < (w.act === 'redress' || w.act === 'rebless' || w.act === 'retag' ? 0.5 : w.act === 'lid' ? 1 : w.act === 'repair' ? 2 : 1.6)) return;
     p.work = 0;
     if (w.act === 'redress') this.openWardrobe(p, w.body);
+    else if (w.act === 'retag') this.openNames(p, w.body);
     else if (w.act === 'rebless') this.takeCharms(p);
     else if (w.act === 'lid') this.closeLid(w.coffin, w.body || w.item);
     else if (w.act === 'repair') this.repair(w);
@@ -1286,13 +1284,27 @@ export class Sim {
     this.emit('toast', { text: `Note: ${body.name}, ${outfitLabel(body.suit).toLowerCase()}`, pos: [tb.x, tb.top + 1.1, tb.z] });
     return true;
   }
-  // The registry desk: write the name tag of the body lying on it.
-  register(body) {
-    body.tag = body.name;
+  // The registry desk: E opens a choice of four names that look alike (similarNames); the one picked (pk/pv, like the
+  // outfits) is written on a toe tag tied to the body's foot. Pick wrong and the name is wrong: the ghost will be sad.
+  openNames(p, body) {
+    p.naming = { id: body.id, names: similarNames(body.name, body.seed) };
+    const q = body.bodies[0].position;
+    this.emit('sfx', { name: 'grab', pos: [q.x, q.y, q.z] });
+  }
+  pickName(p, i) {
+    const n = p.naming, body = n && this.byId(n.id);
+    p.naming = null;
+    if (!body || !n.names[i]) return;
+    body.tag = n.names[i];
     this.version++;
     const q = body.bodies[0].position;
     this.emit('sfx', { name: 'grab', pos: [q.x, q.y, q.z] });
-    this.emit('toast', { text: `Registered: ${body.name}`, pos: [q.x, q.y + 0.8, q.z] });
+    this.emit('toast', { text: `Toe tag: ${body.tag}`, pos: [q.x, q.y + 0.8, q.z] });
+  }
+  checkNames(p) {
+    if (!p.naming) return;
+    const body = this.byId(p.naming.id);
+    if (!body || p.rag || p.grab || !this.nearStation(p, MORGUE.desk) || !this.bodiesOn(MORGUE.desk).includes(body)) p.naming = null;
   }
   // The dressing table: E opens the outfit choice for the body on it; the pick comes in through the input (pk/pv).
   openWardrobe(p, body) {
@@ -1430,7 +1442,7 @@ export class Sim {
     if (this.stockCoffin() || this.ents.filter((e) => e.kind === 'coffin').length >= 8) return;
     const onTable = (q) => Math.abs(q.x - S.x) < S.hx + 0.3 && Math.abs(q.z - S.z) < S.hz + 0.3 && q.y > S.top - 0.3;
     if (this.ents.some((e) => (e.kind === 'digger' && onTable(this.feet(e))) || (e.kind === 'corpse' && onTable(e.bodies[0].position)))) return;
-    this.spawnCoffin(S.x, S.top + 0.02, S.z, 0);
+    this.spawnCoffin(S.x, S.top + 0.02, S.z, S.hx > S.hz ? Math.PI / 2 : 0);
     if (quiet) return;
     this.emit('sfx', { name: 'thud', pos: [S.x, S.top + 0.3, S.z] });
     this.emit('toast', { text: 'A coffin from the stockroom', pos: [S.x, S.top + 1.2, S.z] });
@@ -1442,7 +1454,7 @@ export class Sim {
   morgueKey(p) {
     if (this.truck.state === 'wait' && this.atHatch(p) && !this.bodiesOn(MORGUE.table).length && this.acceptBody()) return true;
     const reg = this.stationBody(p, MORGUE.desk);
-    if (reg && reg.tag !== reg.name) { this.register(reg); return true; }
+    if (reg && !reg.tag && !p.naming) { this.openNames(p, reg); return true; }
     const dr = this.stationBody(p, MORGUE.dress);
     if (dr && dr.outfit === 'shroud' && !p.choose) { this.openWardrobe(p, dr); return true; }
     if (this.atNoDelivery(p)) { this.toggleNoDelivery(p); return true; }
@@ -1450,6 +1462,7 @@ export class Sim {
   }
   morgueHint(p) {
     if (p.choose) return 'Pick an outfit: keys 1-5 · Q to cancel';
+    if (p.naming) return 'Which name is on the note? Keys 1-4 · Q to cancel';
     const wk = this.windowNear(p);
     if (wk) {
       const s = this.windows[wk].state, name = WINDOW_LABEL[wk];
@@ -1473,7 +1486,7 @@ export class Sim {
     if (this.nearStation(p, MORGUE.desk)) {
       const reg = this.stationBody(p, MORGUE.desk);
       if (!reg) return 'Registry desk: lay a body on it to write its name tag';
-      return reg.tag !== reg.name ? `E: write the name tag for ${reg.name}` : 'Registered! Carry them to the dressing table';
+      return !reg.tag ? 'E: write their toe tag (check the note!)' : `Toe tag: ${reg.tag} · E: pick them up · hold F: write it again`;
     }
     if (this.nearStation(p, MORGUE.dress)) {
       const dr = this.stationBody(p, MORGUE.dress);
@@ -1513,7 +1526,7 @@ export class Sim {
   updatePhase(h) {
     if (this.lost) return; // the end: the clock stops, the screen says so
     this.phaseT += h;
-    if (this.phase === 'day' && !this.warned && this.phaseT >= this.dayLen - TUNING.sunsetWarn) this.sunsetWarning();
+    if (this.phase === 'day' && this.phaseT >= this.dayLen - TUNING.sunsetWarn && (!this.warned || this.time - this.outsideT >= TUNING.outsideWarnEvery)) this.sunsetWarning();
     if (this.phase === 'day' && this.phaseT >= this.dayLen) this.startNight();
     else if (this.phase === 'night' && this.phaseT >= this.nightLen) this.startDay();
     if (this.phase !== 'night') return;
@@ -1523,14 +1536,16 @@ export class Sim {
       if (!at) break;
       const sp = this.spawns.shift(), e = this.spawnZombie(sp.look, at[0], at[1]);
       e.z.hp = TUNING.normalHp;
+      e.z.spd = TUNING.normalSpeed * (0.9 + this.rand() * 0.2);
       e.z.helper = sp.helper;
     }
     // a grave with a mistake in it: its tenant digs itself out (normals scratching at it speed that up)
     for (const pl of this.plots) {
       if (!pl.rising) continue;
       const helpers = this.ents.filter((e) => e.kind === 'zombie' && e.z && e.z.digging && e.z.target && e.z.target.plot === pl).length;
-      pl.rising.k += (h / TUNING.digOut) * (1 + TUNING.digHelp * helpers);
-      if (Math.floor(pl.rising.k * 6) !== Math.floor((pl.rising.k - h / TUNING.digOut) * 6)) this.emit('sfx', { name: 'dig', pos: [pl.x, 0, pl.z] });
+      const rate = (h / (TUNING.digOut * (pl.nailed ? TUNING.nailedDigOut : 1))) * (1 + TUNING.digHelp * helpers);
+      pl.rising.k += rate;
+      if (Math.floor(pl.rising.k * 6) !== Math.floor((pl.rising.k - rate) * 6)) this.emit('sfx', { name: 'dig', pos: [pl.x, 0, pl.z] });
       if (pl.rising.k >= 1) this.unbury(pl);
     }
     for (const e of this.ents) if (e.kind === 'corpse' && e.riseAt && e.riseAt <= this.time && !e.z) { e.riseAt = 0; this.riseCorpse(e); }
@@ -1538,9 +1553,12 @@ export class Sim {
   // A minute before sunset: the sky reddens (the view reads `warn`), the timer blinks, and anything left outside the
   // fence is called out (a body out there at sunset rises outside and walks to town).
   sunsetWarning() {
-    this.warned = true;
-    this.emit('toast', { text: 'One minute to sunset!', pos: [0, 3.5, 4], big: true });
-    this.emit('sfx', { name: 'night' });
+    if (!this.warned) {
+      this.warned = true;
+      this.emit('toast', { text: 'One minute to sunset!', pos: [0, 3.5, 4], big: true });
+      this.emit('sfx', { name: 'night' });
+    }
+    this.outsideT = this.time;
     const outside = (q) => Math.abs(q.x) > FENCE || Math.abs(q.z) > FENCE;
     const aboard = new Set(this.cargoInBed());
     const out = this.ents.find((e) => (e.kind === 'corpse' && !aboard.has(e) && outside(e.bodies[0].position)) || (e.kind === 'coffin' && e.passenger && e.passenger.item == null && outside(e.body.position)));
@@ -1557,15 +1575,27 @@ export class Sim {
     this.emit('toast', { text: 'Night falls. They are coming!', pos: [0, 3.5, 4], big: true });
     this.emit('sfx', { name: 'night' });
     const t = this.truck;
-    if (t.state === 'wait' || t.state === 'arrive') { // the driver does not work nights: what is still aboard comes back tomorrow
+    if (t.state === 'wait' || t.state === 'arrive') { // the driver does not work nights: what is still aboard is dumped by the hatch
       t.state = 'leave'; t.t = this.time;
-      for (const e of this.cargoInBed()) { if (e.kind === 'corpse') t.pending = (t.pending || 0) + 1; this.removeEnt(e); }
+      this.dumpCargo();
     }
     // the specials: every body not in a filled grave gets up where it lies (a body in a closed coffin climbs out) ...
     for (const c of this.ents.filter((e) => e.kind === 'coffin' && e.passenger && e.passenger.item == null)) this.openCoffin(c);
     for (const e of this.ents) if (e.kind === 'corpse' && !e.z) e.riseAt = this.time + 0.4 + this.rand() * 2;
+    // an unfinished burial never sent its ghost off: it leaves now, sad, out of the body
+    for (const e of this.ents) if (e.kind === 'corpse' && !e.z && !e.ghostGone) {
+      e.ghostGone = true;
+      const q = e.bodies[0].position;
+      this.emit('ghost', { pos: [q.x, q.y + 0.2, q.z], happy: false });
+      this.emit('sfx', { name: 'ghostSad', pos: [q.x, 1, q.z] });
+    }
     // ... and the graves with a mistake in them (no happy ghost left them) start to stir
     for (const pl of this.plots) if (pl.buried && pl.item == null && !pl.happy) {
+      if (!pl.ghostGone) { // no candles were lit: the ghost goes now, sad
+        pl.ghostGone = true;
+        this.emit('ghost', { pos: [pl.x, 0.2, pl.z], happy: false });
+        this.emit('sfx', { name: 'ghostSad', pos: [pl.x, 1, pl.z] });
+      }
       pl.rising = { k: 0 };
       this.emit('toast', { text: `Something stirs in ${pl.name}'s grave...`, pos: [pl.x, 1.6, pl.z] });
     }
@@ -1612,6 +1642,23 @@ export class Sim {
     // more bodies than free plots: the next row is marked, further from the morgue
     const free = () => this.plots.filter((pl) => pl.active && !pl.buried).length;
     while (free() < this.outstanding() && this.markRow());
+  }
+  // At nightfall the hearse drives off and the bodies nobody took in are dumped on the verge by the hatch, where they
+  // get up with the rest (leaving them aboard is no way to dodge the night). Odd deliveries go back with the driver.
+  dumpCargo() {
+    const hx = (MORGUE.hatch[0] + MORGUE.hatch[1]) / 2;
+    let i = 0;
+    for (const e of this.cargoInBed()) {
+      if (e.kind !== 'corpse') { this.removeEnt(e); continue; }
+      const x = hx - 1.5 + (i % 3) * 1.5, z = MORGUE.z1 + 0.9 + Math.floor(i / 3) * 0.9;
+      const m = new THREE.Matrix4().makeTranslation(x, 0.4, z).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+      const xf = rigPose(corpseRig(e.seed), m, REST_ROTS, new Float32Array(NCREW * 7));
+      e.bodies.forEach((b, k) => { this.bodyFromXf(b, xf, k * 7); b.velocity.setZero(); b.angularVelocity.setZero(); b.collisionFilterMask |= G_TRUCK; b.wakeUp(); });
+      e.greeted = true;
+      if (!this.notesOf(e).length) this.spawnNote(e, x + 0.6, 0.01, z - 0.5, 0.2);
+      i++;
+    }
+    if (i) this.emit('toast', { text: `The driver dumped ${i} bod${i > 1 ? 'ies' : 'y'} by the hatch!`, pos: [hx, 2.5, MORGUE.z1 + 1.5], big: true });
   }
   // mark the next row of five plots (false: there is none left)
   markRow() {
@@ -1772,6 +1819,14 @@ export class Sim {
       if (g.hp <= 0 || g.open) { tx = g.x + side * 20; tz = g.z; } // through it and away
       else { tx = g.x - side * 0.75; tz = g.z + z.lane; stop = 0.25; atGate = tg.gate; }
     }
+    // indoors (a special that got up on a table or out of a coffin): out through the south door first, along the walkway
+    // between the north tables and the south wall's furniture, then on to whatever it was after
+    if (!(tg && tg.p) && insideMorgue(q.x, q.z, -0.3)) {
+      const dx = (MORGUE.door[0] + MORGUE.door[1]) / 2, lane = 10.0;
+      if (Math.abs(q.x - dx) > 0.5) { if (Math.abs(q.z - lane) > 0.35) { tx = q.x; tz = lane; } else { tx = dx; tz = lane; } }
+      else { tx = dx; tz = MORGUE.z0 - 1.8; }
+      stop = 0.1; atGate = -1;
+    }
     // out in town: lost
     if (Math.abs(q.x) > FENCE + 6 || Math.abs(q.z) > FENCE + 6) { this.lose(e.kind === 'corpse' ? 'walked' : 'gate'); this.poof(e); return; }
     const dx = tx - q.x, dz = tz - q.z, dist = Math.hypot(dx, dz);
@@ -1807,7 +1862,7 @@ export class Sim {
     if (z.digging && Math.floor(this.time / 0.6) !== Math.floor((this.time - h) / 0.6)) this.emit('sfx', { name: 'dig', pos: [tx, 0, tz] });
     if (this.walkerHazards(e, h)) return; // a trap under its feet knocks it over
 
-    let sp = dist > stop ? def.speed : 0;
+    let sp = dist > stop ? z.spd || def.speed : 0;
     if (z.mode === 'attack') sp = dog ? def.speed * 0.7 : 0;
     sp *= Math.max(0, Math.cos(dy));
     const k = Math.min(1, h * 8);
@@ -1830,7 +1885,7 @@ export class Sim {
       if (p.grab.ent.kind === 'item' && ODDITIES[p.grab.ent.look].h[0] > 0.5) return 2;
       return 1;
     }
-    if (p.digging || p.choose || p.chant || p.charm >= 0 || p.candle != null) return 1;
+    if (p.digging || p.choose || p.naming || p.chant || p.charm >= 0 || p.candle != null) return 1;
     return 0;
   }
   // A bite may infect (BITE_INFECT). Only the one bitten is told (their own HUD: the state carries `inf`, the screen
@@ -1905,6 +1960,7 @@ export class Sim {
     plot.nailed = false;
     this.setDepth(plot, PLOT_MAX_DEPTH);
     e.greeted = true;
+    e.ghostGone = true;
     this.spawnNote(e, plot.x + PLOT_HALF.x + 0.5, 0.01, plot.z, 0.3); // a fresh copy of their note: they need burying again
     this.emit('toast', { text: `${plot.name} is back!`, pos: [plot.x, 2, plot.z], big: true });
     this.emit('puff', { pos: [plot.x, 0.3, plot.z], kind: 2 });
@@ -1945,8 +2001,8 @@ export class Sim {
     const f = this.fwd(p), hit = this.whackable(p);
     for (const e of hit) {
       const q = e.z.body.position;
-      const kb = TUNING.knockBack * 2.2;
-      this.knock(e, f.x * kb + (this.rand() - 0.5) * 0.6, 2.4 + this.rand() * 0.4, f.z * kb + (this.rand() - 0.5) * 0.6);
+      const kb = TUNING.knockBack * 1.2;
+      this.knock(e, f.x * kb + (this.rand() - 0.5) * 0.4, 2.2 + this.rand() * 0.3, f.z * kb + (this.rand() - 0.5) * 0.4);
       this.emit('toast', { text: this.rand() < 0.5 ? 'BONK!' : 'THWACK!', pos: [q.x, 1.8, q.z] });
       this.emit('puff', { pos: [q.x, q.y + 1.0, q.z], kind: 1 });
     }
@@ -1956,6 +2012,16 @@ export class Sim {
       if (e.kind !== 'item' || !e.croc || this.holders(e)) continue;
       const q = e.body.position, dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz);
       if (d < SHOVEL_REACH + 0.5 && (d < 0.8 || (dx * f.x + dz * f.z) / d > 0.2)) { this.stunCroc(e); hit.push(e); }
+    }
+    // anyone else in the swing goes flying too (friends included: mind where you swing)
+    for (const o of this.ents) {
+      if (o.kind !== 'digger' || o === p || o.rag) continue;
+      const q = o.body.position, dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz);
+      if (d > SHOVEL_REACH || Math.abs(q.y - b.y) > 1.6 || (d > 0.6 && (dx * f.x + dz * f.z) / d < 0.3)) continue;
+      this.toRagdoll(o, new CANNON.Vec3(f.x * 3.2, 3, f.z * 3.2));
+      o.autoUpT = this.time + TUNING.playerGetUp;
+      this.emit('toast', { text: 'WHACK! Watch that shovel', pos: [q.x, 1.9, q.z] });
+      hit.push(o);
     }
     if (hit.length) this.emit('sfx', { name: 'bonk', pos: [b.x, 1.2, b.z] });
   }
@@ -2009,6 +2075,7 @@ export class Sim {
       return true;
     }
     if (this.time - th.t < 0.15) return false;
+    if (c.y < 2 && this.coffinAssist(e, c)) { this.emit('toast', { text: 'Right in!', pos: [c.x, c.y + 1, c.z] }); return true; }
     for (const st of [MORGUE.table, MORGUE.desk, MORGUE.dress, MORGUE.chapel]) {
       if (Math.abs(c.x - st.x) > st.hx + 0.2 || Math.abs(c.z - st.z) > st.hz + 0.35 || c.y < st.top - 0.1 || c.y > st.top + 0.9) continue;
       if (this.bodiesOn(st).some((b) => b !== e)) continue;
@@ -2116,15 +2183,15 @@ export class Sim {
       else if (!this.morgueKey(p)) { if (this.findGrab(p)) this.grab(p); else if (!this.candleKey(p) && inp.tc) this.whack(p); } // on a touch screen GRAB swings too
     }
     // the mouse's left button only swings the shovel (picking up and putting down is E's: no more grabbing by mistake)
-    if (inp.wk !== last.wk) { last.wk = inp.wk; if (!p.grab && !p.choose && p.candle == null && p.charm < 0 && !this.digZone(p)) this.whack(p); }
+    if (inp.wk !== last.wk) { last.wk = inp.wk; if (!p.grab && !p.choose && !p.naming && p.candle == null && p.charm < 0 && !this.digZone(p)) this.whack(p); }
     if (!p.swingHit && this.time - p.swingT >= SWING_TIME * 0.35) this.landWhack(p);
-    if (inp.th !== last.th) { last.th = inp.th; if (p.choose) p.choose = null; else if (p.candle != null) p.candle = null; else if (p.charm >= 0) this.putCharmsBack(p); else this.throwHeld(p); }
+    if (inp.th !== last.th) { last.th = inp.th; if (p.choose) p.choose = null; else if (p.naming) p.naming = null; else if (p.candle != null) p.candle = null; else if (p.charm >= 0) this.putCharmsBack(p); else this.throwHeld(p); }
     if (p.candle != null) this.readCandleInput(p);
     // the charm in hand: cw is the client's pick (wheel, keys 1-4 or a tap); not while a blessing is under way
     if (p.charm >= 0 && !p.chant && Number.isFinite(inp.cw)) p.charm = ((Math.round(inp.cw) % RITES.length) + RITES.length) % RITES.length;
     if (p.chant) this.updateChant(p);
     // a pick from the outfit choice: pk counts the picks, pv is the outfit (index into OUTFITS)
-    if (inp.pk !== last.pk) { last.pk = inp.pk; if (p.choose) this.pickOutfit(p, inp.pv); }
+    if (inp.pk !== last.pk) { last.pk = inp.pk; if (p.choose) this.pickOutfit(p, inp.pv); else if (p.naming) this.pickName(p, inp.pv); }
 
     if (p.digging) this.doWork(p, h); // dig, fill, close a lid, nail it, repair
     else { p.tool = null; p.work = 0; }
@@ -2232,7 +2299,7 @@ export class Sim {
     // a fresh coffin comes in from the stockroom whenever the stock table is clear
     if (Math.floor(this.time / 2) !== Math.floor((this.time - h) / 2)) this.restockCoffin();
     if (Math.floor(this.time * 5) !== Math.floor((this.time - h) * 5)) {
-      for (const e of this.ents) if (e.kind === 'digger') { this.checkWardrobe(e); this.checkCharms(e); this.checkCandles(e); e.hint = this.hintFor(e); e.card = e.rag ? null : this.cardFor(e); if (e.card) e.memo = e.card; }
+      for (const e of this.ents) if (e.kind === 'digger') { this.checkWardrobe(e); this.checkNames(e); this.checkCharms(e); this.checkCandles(e); e.hint = this.hintFor(e); e.card = e.rag ? null : this.cardFor(e); if (e.card) e.memo = e.card; }
     }
   }
 
@@ -2390,15 +2457,17 @@ export class Sim {
       // night flag, seconds left in this half, day number, light (1 day .. 0 night), zombies on their feet
       // ... and the minute-to-sunset warning (1)
       phase: [this.phase === 'night' ? 1 : 0, Math.max(0, Math.ceil((this.phase === 'day' ? this.dayLen : this.nightLen) - this.phaseT)), this.dayN, +this.light().toFixed(3),
-        this.ents.filter((e) => e.z).length, this.phase === 'day' && this.phaseT >= this.dayLen - TUNING.sunsetWarn ? 1 : 0],
+        this.ents.filter((e) => e.z).length, this.phase === 'day' && this.phaseT >= this.dayLen - TUNING.sunsetWarn ? 1 : 0,
+        +(this.phaseT / (this.phase === 'day' ? this.dayLen : this.nightLen)).toFixed(4)], // ... and how far through this half (the sun's and moon's arcs)
       risen: this.ents.filter((e) => e.kind === 'corpse' && e.z).map((e) => e.id), // bodies that got up: drawn as zombies
       stun: this.ents.filter((e) => this.stunned(e)).map((e) => e.id), // out cold or seeing stars: stars over the head
       bed: this.cargoInBed().map((e) => e.id), // bodies riding in the hearse: not drawn (the doors stay shut), counted on the hatch sign
       players: this.ents.filter((e) => e.kind === 'digger').map((e) => ({
         id: e.id, name: e.name, color: e.color, hint: e.hint, rag: !!e.rag, dig: e.digging && (e.tool === 'dig' || e.tool === 'fill'),
         choose: e.choose ? 1 : 0, card: e.card || null, // choose: the outfit choice is open
+        nm: e.naming ? e.naming.names : null, // the registry desk's choice of names is open
         memo: e.card ? null : e.memo || null, // the last note this digger saw (shown on demand with the note key)
-        sw: this.swinging(e) || this.hammering(e) ? 1 : 0, busy: e.grab || e.charm >= 0 ? 1 : 0,
+        sw: this.swinging(e) || this.hammering(e) ? 1 : 0, hm: e.digging && (e.tool === 'nail' || e.tool === 'repair') ? 1 : 0, busy: e.grab || e.charm >= 0 ? 1 : 0,
         cnd: e.candle != null ? [e.cc, e.cn, this.plots[e.candle].name] : null, // the candle choice: color index, count, whose grave
         inf: e.infected ? 1 : 0, // bitten and infected (shown only on that player's own screen)
         mood: this.moodOf(e),   // the face they pull: 0 calm, 1 focused, 2 straining, 3 angry

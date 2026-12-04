@@ -22,27 +22,31 @@ export const TUNING = {
   bodies: (day, players) => day + players - 1,          // the hearse's load for the day (plus defeated specials lying about)
 
   // --- normal zombies (from the old headstones inside the fence) ---
-  normals: (day, players) => 4 + 2 * (day - 1) + 2 * (players - 1),
+  // iteration 2 (after the first playtest): many more normals from the first night, one hit each
+  normals: (day, players) => 14 + 4 * (day - 1) + 4 * (players - 1),
   waves: 4,               // the night's normals come in this many equal waves
   waveGap: 20,            // seconds between waves
-  normalHp: 2,            // shovel hits
-  // Gate damage: the spec's 2 / 5 every 1.5 s broke a gate within the first night with nobody defending. Measured
-  // with idle crews (no defence at all): these values lose on night 3 alone or with two, as the spec's acceptance asks.
-  normalGateDmg: 1,       // spec start value 2
-  specialHp: 5,
-  specialSpeed: 1.3,      // times a normal walker's speed
-  specialGateDmg: 2.5,    // spec start value 5
-  gateHitEvery: 3,        // seconds between blows on a gate (spec start value 1.5)
+  normalHp: 1,            // shovel hits (the spec's start value was 2)
+  normalSpeed: 2.1,       // every normal walks at this pace (+-10%), whatever it looks like
+  // Gate damage: back to the spec's values after the first playtest (the crew is busy whacking them, so the gates take
+  // less than an idle count suggests)
+  normalGateDmg: 2,
+  specialHp: 3,           // shovel hits (the spec's start value was 5)
+  specialSpeed: 1.3,      // times a normal's pace
+  specialGateDmg: 5,
+  gateHitEvery: 1.5,      // seconds between blows on a gate
   aggro: 4,               // a player closer than this (m) gets attacked
   giveUp: 8,              // past this the zombie goes back to the gate
-  knockBack: 1,           // meters a shovel hit sends a zombie back
+  knockBack: 1,           // meters a shovel hit sends a zombie back (a digger hit by a shovel flies about as far)
   knockDown: 1.5,         // seconds it lies there, harmless
   crumble: 1,             // seconds a beaten normal lies before it turns to dust
   noSpawnNear: 3,         // normals never come up this close to a player
   digOut: 20,             // seconds a special takes to dig itself out of a bad grave
+  nailedDigOut: 2,        // ... times this when its coffin was nailed shut (what nails buy now)
   digHelp: 0.25,          // each normal zombie helping it speeds that up by this much
   helperShare: 0.35,      // share of normals that go and help a grave before heading for a gate
-  playerGetUp: 2.5,       // seconds a digger knocked down by a zombie lies before getting up
+  playerGetUp: 2.5,       // seconds a digger knocked down by a zombie (or a friend's shovel) lies before getting up
+  outsideWarnEvery: 15,   // seconds between "Body outside the fence!" warnings in the last minute
 
   // --- co-op ---
   pairCoffinSpeed: 6.2 * 0.9, // two carrying a coffin: running speed x 0.9, no stamina

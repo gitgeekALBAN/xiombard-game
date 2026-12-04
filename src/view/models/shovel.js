@@ -144,4 +144,15 @@ export function buildShovel() {
   return s;
 }
 
+// A claw hammer for gate repairs and coffin lids, held like the shovel: the grip at the origin, the head along +y.
+export function buildHammer() {
+  const s = new THREE.Group(), kit = [];
+  put(kit, new THREE.CylinderGeometry(0.016, 0.02, 0.34, 7), { c: '#8a5f3e', mot: 0.5, pos: [0, 0.1, 0] });
+  put(kit, new THREE.BoxGeometry(0.17, 0.055, 0.055), { c: '#a3a6b4', mot: 0.35, pos: [0.02, 0.28, 0] });
+  put(kit, new THREE.CylinderGeometry(0.03, 0.03, 0.04, 8), { c: '#a3a6b4', mot: 0.35, pos: [0.115, 0.28, 0], rot: [0, 0, Math.PI / 2] }); // the face
+  put(kit, new THREE.ConeGeometry(0.022, 0.09, 5), { c: '#a3a6b4', mot: 0.35, pos: [-0.1, 0.26, 0], rot: [0, 0, -2.2] }); // the claw
+  finish(kit, s, 0.009);
+  return s;
+}
+
 // ---------- corpses: a seeded wardrobe of floppy rag dolls ----------

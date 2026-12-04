@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { toon } from '../shaders/toon.js';
-import { buildShovel } from './models/shovel.js';
+import { buildShovel, buildHammer } from './models/shovel.js';
 import { part, geo } from './models/common.js';
 import { buildCharmStack } from './models/charms.js';
 import { RITES } from '../shared/layout.js';
@@ -19,6 +19,10 @@ export function createViewmodel(camera) {
   shovel.scale.setScalar(0.62);
   let mitten = null;
   tool.add(shovel);
+  const hammer = buildHammer(); // in hand instead of the shovel while nailing or repairing
+  hammer.scale.setScalar(0.8);
+  hammer.visible = false;
+  tool.add(hammer);
   root.add(tool);
   root.visible = false;
   camera.add(root);
@@ -53,8 +57,9 @@ export function createViewmodel(camera) {
       tool.add(mitten);
     },
     // show: draw it at all; speed: how fast you are moving (m/s); dig, swing: what the simulation says you are doing
-    update(dt, { show, speed, dig, swing }) {
+    update(dt, { show, speed, dig, swing, hammer: hm }) {
       root.visible = show;
+      hammer.visible = !!hm; shovel.visible = !hm;
       if (!show) { wasSwing = swing; return; }
       time += dt;
       if (swing && !wasSwing) swingT = 0; // a new swing starts

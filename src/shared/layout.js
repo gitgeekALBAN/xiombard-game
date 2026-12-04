@@ -7,7 +7,7 @@ export const ROAD_Z = 15;
 export const ROAD_HALF = 2.2;
 export const TRUCK_STOP_X = 4.6; // the coach's rear lines up with the loading hatch (MORGUE.hatch)
 export const TRUCK_START_X = 60;
-export const PILE = { x: -5.6, z: 7.9 }; // fresh coffins: the morgue's stock table (MORGUE.stock)
+export const PILE = { x: -5.4, z: 6.82 }; // fresh coffins: the morgue's stock table (MORGUE.stock)
 export const SPAWN = { x: 0.8, z: 9.4 }; // inside the morgue
 export const CARPENTER = { x: -15.4, z: 7.4 }; // the carpenter's corner by the shed (decor)
 
@@ -60,7 +60,7 @@ export const MORGUE = {
   table: { x: 5.9, z: 11.35, ...STATION },  // 1 intake table under the hatch
   desk: { x: -3.4, z: 11.35, ...STATION },  // 2 registry desk: a body on it gets its name tag written (E)
   dress: { x: -8.8, z: 11.35, ...STATION }, // 3 dressing table: a body on it is dressed in the outfit you pick (E)
-  stock: { x: -5.6, z: 7.9, hx: 0.66, hz: 1.3, top: 0.5 }, // 5 a fresh coffin is put here from the stockroom, by the door
+  stock: { x: -5.4, z: 6.82, hx: 1.3, hz: 0.66, top: 0.5 }, // 5 a fresh coffin is put here from the stockroom: along the south wall by the door
   chapel: { x: -10.3, z: 7.0, ...STATION }, // 4 the bier in the chapel corner (south-west): a body on it is blessed with a charm
   charmRack: { x: -12.25, z: 6.16, y: 1.45 }, // the charms hang on the south wall beside the bier
   noDelivery: { x: -0.6, y: 1.35 }, // the big red button on the north wall: no more hearse today (tomorrow's comes double)
