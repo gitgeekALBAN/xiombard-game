@@ -2367,6 +2367,7 @@ export class Sim {
       : 'Hand it in at Lost & Found or Police! (office) · or bury it quietly for cash';
     if (p.grab) {
       if (p.grab.coffin) return this.holders(p.grab.ent) > 1 ? 'Teamwork! Walk in file and drop it into a dug grave.' : 'Heavy! Stand still to rest, or get a friend on the other end.';
+      if (p.grab.ent.kind === 'note') return 'Reading their note · E to put it down · N keeps it on screen';
       return 'Lay them in a coffin · E to drop · Right-click to throw';
     }
     if (this.whackable(p).length) return 'Click to whack!';
@@ -2467,12 +2468,12 @@ export class Sim {
         choose: e.choose ? 1 : 0, card: e.card || null, // choose: the outfit choice is open
         nm: e.naming ? e.naming.names : null, // the registry desk's choice of names is open
         memo: e.card ? null : e.memo || null, // the last note this digger saw (shown on demand with the note key)
-        sw: this.swinging(e) || this.hammering(e) ? 1 : 0, hm: e.digging && (e.tool === 'nail' || e.tool === 'repair') ? 1 : 0, busy: e.grab || e.charm >= 0 ? 1 : 0,
+        sw: this.swinging(e) || this.hammering(e) ? 1 : 0, hm: e.digging && (e.tool === 'nail' || e.tool === 'repair') ? 1 : 0, hold: e.grab ? e.grab.ent.id : 0, busy: e.grab || e.charm >= 0 ? 1 : 0,
         cnd: e.candle != null ? [e.cc, e.cn, this.plots[e.candle].name] : null, // the candle choice: color index, count, whose grave
         inf: e.infected ? 1 : 0, // bitten and infected (shown only on that player's own screen)
         mood: this.moodOf(e),   // the face they pull: 0 calm, 1 focused, 2 straining, 3 angry
         ch: e.charm ?? -1, chant: e.chant ? 1 : 0, // the charm in hand (index into RITES, -1 none), humming the blessing
-        grip: e.grab && !(e.grab.coffin && this.holders(e.grab.ent) > 1) ? +Math.max(0, e.grab.grip).toFixed(2) : -1, // two on a coffin: nothing to lose
+        grip: e.grab && e.grab.ent.kind !== 'note' && !(e.grab.coffin && this.holders(e.grab.ent) > 1) ? +Math.max(0, e.grab.grip).toFixed(2) : -1, // two on a coffin: nothing to lose
       })),
       ev,
     };

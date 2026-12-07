@@ -101,8 +101,16 @@ export class View {
     this.camera.lookAt(0, 0, 3);
     this.sky = createSky(fogColor);
     this.scene.add(this.sky);
-    this.scene.add(this.camera); // the first-person shovel hangs off the camera
-    this.viewmodel = createViewmodel(this.camera);
+    this.scene.add(this.camera);
+    // What you hold in first person (the shovel, the hammer, the charms, a note you are reading) lives in a scene of its
+    // own, drawn over the world with the depth cleared (post.render's overlay): it never sinks into a wall or a gate in
+    // front of you. vmCam follows the camera every frame.
+    this.vmScene = new THREE.Scene();
+    this.vmScene.fog = this.scene.fog; // the same fog object, so the same shader programs
+    this.vmCam = new THREE.Group();
+    this.vmScene.add(this.vmCam);
+    this.viewmodel = createViewmodel(this.vmCam);
+    this.vmNote = null; this.vmNoteId = 0; this.vmNoteHidden = null;
     this.vmLook = -1;
     this.lastEye = new THREE.Vector3();
     this.world = buildWorld(this.scene);
@@ -447,7 +455,28 @@ export class View {
     this.viewmodel.updateCharm(dt, { fp: this.fpNow && !!meState, ch: meState ? meState.ch ?? -1 : -1, chant: !!meState?.chant });
     if (this.debugCam) this._sunFocus.set(...this.debugCam.t); else this._sunFocus.copy(this.camTarget);
     this.sun.update(this.renderer, this.scene, this._sunFocus, this.post.quality === 'high' ? 1 : 2, [this.world.morgue.roof], this.time);
-    this.post.render(this.scene, this.camera, this.time);
+    // a note you hold, in first person: pinned in front of the eye (the physics one hangs on a spring and judders against
+    // the smoothed camera, so it smeared when you walked); the one in the world is hidden meanwhile
+    {
+      const hold = this.fpNow && meState && meState.hold ? this.ents.get(meState.hold) : null, note = hold && hold.kind === 'note' ? hold : null;
+      if (this.vmNoteHidden && this.vmNoteHidden !== note) { this.vmNoteHidden.root.visible = true; this.vmNoteHidden = null; }
+      if (note) {
+        if (this.vmNoteId !== note.id) {
+          if (this.vmNote) this.vmCam.remove(this.vmNote);
+          this.vmNote = buildNote(note)[0];
+          this.vmNote.quaternion.setFromEuler(new THREE.Euler(0, Math.PI, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.15, 0, 0)));
+          this.vmCam.add(this.vmNote);
+          this.vmNoteId = note.id;
+        }
+        this.vmNote.visible = true;
+        this.vmNote.position.set(0, -0.19 + Math.sin(this.time * 1.6) * 0.004, -0.5); // low in the view, clear of the middle
+        note.root.visible = false;
+        this.vmNoteHidden = note;
+      } else if (this.vmNote) this.vmNote.visible = false;
+    }
+    this.vmCam.position.copy(this.camera.position);
+    this.vmCam.quaternion.copy(this.camera.quaternion);
+    this.post.render(this.scene, this.camera, this.time, this.vmScene);
     this.updateLabels();
   }
 

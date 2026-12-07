@@ -145,6 +145,10 @@ Live: https://gitgeekalban.github.io/xiombard-game/
 - New models follow one routine: screenshot the current one from fixed cameras (`view.debugCam`), turn the shots into
   concept art (front, side, rear, top and three-quarter views) with an image model, then build it in code from the sheet.
   Concept art stays outside the repo.
+- First person: what you hold (shovel, hammer, charms, a note you are reading) is drawn from `vmScene`, a scene of its
+  own drawn over the world with the depth cleared (`post.render`'s overlay), so it never sinks into a wall or a gate;
+  a held note is pinned in front of the eye there (the physics one is hidden: on its spring it judders against the
+  smoothed camera and smears).
 - `src/view/shafts.js` — light shafts in the hall: additive beams from the panes, the door and the hatch (sun by day, moon by night).
 - `src/view/morgue.js` — the morgue (walls, stations, the stockroom door and the office furniture go into the yard's static batch, the roof is its own mesh so it can hide for a third-person camera indoors, all signs are one canvas; the layout itself is `MORGUE` in `shared/layout.js`) and what the night does to the yard: bear traps (three instanced meshes) and fence sections that lean and fall.
 - `src/view/gates.js` — the two road gates: plank leaves that swing open by day and shut at night, one painted mesh per look (intact, cracked, skewed; broken ones lie in the road) and a fresh board per repair.

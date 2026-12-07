@@ -195,14 +195,18 @@ export class Post {
     this.quad.render(this.renderer);
   }
 
-  render(scene, camera, time) {
+  // overlay: a second scene drawn over the first with the depth cleared (what you hold in first person: it never
+  // sinks into a wall in front of you), into the same target, so it gets the same antialiasing, bloom and grade
+  render(scene, camera, time, overlay = null) {
     const r = this.renderer;
-    if (this.quality === 'off') { r.setRenderTarget(null); r.render(scene, camera); return; }
+    const drawOverlay = () => { if (!overlay) return; const ac = r.autoClear; r.autoClear = false; r.clearDepth(); r.render(overlay, camera); r.autoClear = ac; };
+    if (this.quality === 'off') { r.setRenderTarget(null); r.render(scene, camera); drawOverlay(); return; }
     const v = r.getDrawingBufferSize(new THREE.Vector2());
     if (!v.equals(this.size)) { this.size.copy(v); this.build(v.x, v.y); }
 
     r.setRenderTarget(this.sceneRT);
     r.render(scene, camera);
+    drawOverlay();
 
     const fu = this.final.uniforms;
     fu.tScene.value = this.sceneRT.texture;
