@@ -73,11 +73,25 @@ const pickCharm = (i) => { input.cw = ((i % RITES.length) + RITES.length) % RITE
 // cc/cn: the candles I want at a headstone (color index into CANDLES, how many), applied while the candle choice is open
 let myCandles = null; // [color, count, name] from the host while my candle choice is open
 const setCandles = (c, n) => { input.cc = Math.max(0, Math.min(CANDLES.length - 1, c)); input.cn = Math.max(1, Math.min(MAX_CANDLES, n)); };
+// The candles are chosen one step after the other: first the color, then how many. The wheel moves the highlight in
+// the step at hand, E / Enter / a click confirms it (the second confirm lights them), Q goes back a step (from the
+// first it cancels). Keys 1-3 take a color and move on; keys 1-4 then take a count.
+let candleStep = 0;
+const wrap = (v, n) => ((v % n) + n) % n;
+function candleConfirm() {
+  if (!myCandles) return;
+  if (candleStep === 0) { candleStep = 1; renderCandles({ cnd: myCandles }); }
+  else input.g++; // light them
+}
 addEventListener('wheel', (e) => {
   if (!playing || !e.deltaY) return;
   if (choosing && choiceN) moveChoice(Math.sign(e.deltaY)); // the outfit or name choice: the wheel moves the highlight
   else if (myCharm >= 0) pickCharm(myCharm + Math.sign(e.deltaY));
-  else if (myCandles) setCandles(myCandles[0], myCandles[1] - Math.sign(e.deltaY)); // wheel up: one more
+  else if (myCandles) { // the step at hand: the color, then how many (wheel up: one more)
+    const d = Math.sign(e.deltaY);
+    if (candleStep === 0) setCandles(wrap(myCandles[0] + d, CANDLES.length), myCandles[1]);
+    else setCandles(myCandles[0], 1 + wrap(myCandles[1] - 1 - d, MAX_CANDLES));
+  }
 }, { passive: true });
 let playing = false;
 const SENS = 0.0024;
@@ -92,6 +106,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyN') { notePinned = !notePinned; lastCard = ''; }
   keys.add(e.code);
   if (choosing && choiceN && (e.code === 'KeyE' || e.code === 'Enter')) { pickOutfit(choiceSel); return; } // take the highlighted one
+  if (myCandles && (e.code === 'KeyE' || e.code === 'Enter')) { candleConfirm(); return; } // confirm this step of the candles
+  if (myCandles && candleStep === 1 && e.code === 'KeyQ') { candleStep = 0; renderCandles({ cnd: myCandles }); return; } // back to the color
   if (e.code === 'KeyE') input.g++;
   if (e.code === 'KeyQ') input.th++;
   if (e.code === 'KeyR') input.fl++;
@@ -99,7 +115,8 @@ addEventListener('keydown', (e) => {
   const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
   if (digit && choosing && +digit[1] <= choiceN) pickOutfit(+digit[1] - 1); // an outfit or a name: the host knows which choice is open
   else if (digit && myCharm >= 0 && +digit[1] <= RITES.length) pickCharm(+digit[1] - 1);
-  else if (digit && myCandles && +digit[1] <= CANDLES.length) setCandles(+digit[1] - 1, myCandles[1]);
+  else if (digit && myCandles && candleStep === 0 && +digit[1] <= CANDLES.length) { setCandles(+digit[1] - 1, myCandles[1]); candleStep = 1; }
+  else if (digit && myCandles && candleStep === 1 && +digit[1] <= MAX_CANDLES) setCandles(myCandles[0], +digit[1]);
   if (e.code === 'KeyH') ui.toggleHelp();
   if (e.code === 'KeyV') setFirstPerson(!view.firstPerson);
   if (e.code === 'Space') e.preventDefault();
@@ -118,6 +135,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (ui.open) { ui.close(); lockPointer(); return; } // a click on the game resumes
   if (document.pointerLockElement !== canvas) { lockPointer(); return; }
   if (e.button === 0 && choosing && choiceN) { pickOutfit(choiceSel); return; } // a click takes the highlighted one
+  if (e.button === 0 && myCandles) { candleConfirm(); return; } // a click confirms this step of the candles
   if (e.button === 0) { input.wk++; lmbHeld = true; } // left click: swing the shovel (E picks things up), or dig at a plot
   if (e.button === 2) input.th++;
 });
@@ -346,22 +364,29 @@ function renderCharms(me) {
 // The candle choice at a headstone: three colors and one to four candles; keys/wheel on a computer, taps on a phone.
 function renderCandles(me) {
   const c = me ? me.cnd : null, el = $('candles');
+  if (c && !myCandles) { candleStep = 0; setCandles(0, 1); } // a fresh choice starts with the color, from the first one
   myCandles = c;
   el.classList.toggle('show', !!c);
   if (!c) return;
   if (!el.childElementCount) {
-    el.innerHTML = '<h3>CANDLES FOR <b></b></h3><div class="row colors">'
+    el.innerHTML = '<h3>CANDLES FOR <b></b></h3><div class="step s0"><em>1 · Color</em><div class="row colors">'
       + CANDLES.map((k, i) => `<button data-c="${i}"><i style="background:${k.color}"></i><span><kbd>${i + 1}</kbd>${escapeHtml(k.label)}</span></button>`).join('')
-      + '</div><div class="row count">' + Array.from({ length: MAX_CANDLES }, (_, i) => `<button data-n="${i + 1}">${i + 1}</button>`).join('')
-      + `</div><button class="light">Light them</button><small>${touch.active ? 'THROW to cancel' : '1-3 color · wheel how many · E light · Q cancel'}</small>`;
+      + '</div></div><div class="step s1"><em>2 · How many</em><div class="row count">' + Array.from({ length: MAX_CANDLES }, (_, i) => `<button data-n="${i + 1}">${i + 1}</button>`).join('')
+      + '</div></div><button class="light"></button><small></small>';
     const tap = (b, fn) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
-    el.querySelectorAll('[data-c]').forEach((b) => tap(b, () => setCandles(+b.dataset.c, myCandles ? myCandles[1] : 1)));
-    el.querySelectorAll('[data-n]').forEach((b) => tap(b, () => setCandles(myCandles ? myCandles[0] : 0, +b.dataset.n)));
-    tap(el.querySelector('.light'), () => input.g++);
+    el.querySelectorAll('[data-c]').forEach((b) => tap(b, () => { setCandles(+b.dataset.c, myCandles ? myCandles[1] : 1); candleStep = 1; renderCandles({ cnd: myCandles }); }));
+    el.querySelectorAll('[data-n]').forEach((b) => tap(b, () => { setCandles(myCandles ? myCandles[0] : 0, +b.dataset.n); candleStep = 1; renderCandles({ cnd: myCandles }); }));
+    tap(el.querySelector('.light'), candleConfirm);
   }
+  // after a local change (wheel, key) the host's echo comes a moment later: show what was asked for
+  const col = Number.isFinite(input.cc) ? input.cc : c[0], n = Number.isFinite(input.cn) ? input.cn : c[1];
   el.querySelector('h3 b').textContent = c[2];
-  el.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('on', +b.dataset.c === c[0]));
-  el.querySelectorAll('[data-n]').forEach((b) => b.classList.toggle('on', +b.dataset.n <= c[1]));
+  el.classList.toggle('step1', candleStep === 1);
+  el.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('on', +b.dataset.c === col));
+  el.querySelectorAll('[data-n]').forEach((b) => b.classList.toggle('on', +b.dataset.n <= n));
+  el.querySelector('.light').textContent = candleStep === 0 ? 'Next: how many' : `Light ${n} ${CANDLES[col].label.toLowerCase()}`;
+  el.querySelector('small').textContent = touch.active ? 'tap a color, then how many · THROW to cancel'
+    : candleStep === 0 ? 'wheel: color · E or click: next · Q: cancel' : 'wheel: how many · E or click: light them · Q: back to the color';
 }
 
 function applyState(st) {

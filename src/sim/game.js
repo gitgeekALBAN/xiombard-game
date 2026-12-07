@@ -2372,7 +2372,7 @@ export class Sim {
     if (this.whackable(p).length) return 'Click to whack!';
     const m = this.morgueHint(p);
     if (m) return m;
-    if (p.candle != null) return 'Candles: 1-3 color · wheel: how many · E: light them · Q: cancel';
+    if (p.candle != null) return 'Candles: wheel to choose · E to confirm, step by step · Q: back';
     const sp = !p.grab && this.stonePlot(p);
     if (sp && !this.findGrab(p)) return sp.candles ? `Candles burn for ${sp.name} · E to change them` : `E: light candles for ${sp.name}`;
     const w = this.workTarget(p);

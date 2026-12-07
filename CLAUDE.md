@@ -16,7 +16,7 @@ the wheel / keys 1-4 / a tap pick one, E hums the blessing for 3 s (`RITES`: fou
 symbols) → lay it in the coffin from the stockroom on the stock table (along the south wall by the door) → close the
 lid (F) → optionally nail it shut (F, 4 nails, a hammer blow per nail; the digger holds a hammer instead of the shovel
 while nailing or repairing) → carry it out the south door to a dug grave → fill it → E
-at the headstone: **candles** (color 1-3, count by wheel, E lights them; `CANDLES`).
+at the headstone: **candles** (step by step: the color, then how many, each by wheel and E; `CANDLES`).
 **Morgue layout (decided 2026-11-26):** the hatch and intake table are at the east end, the stock table at the other end
 of the chain by the south door: about 8-10 s of walking with a body, so a crew splits the stations and throws bodies on
 (a thrown body is caught by a friend with free hands, or laid out by a free table or an open coffin it lands on:
@@ -167,7 +167,9 @@ Live: https://gitgeekalban.github.io/xiombard-game/
   "Pause the game: No" in someone's settings keeps their menu from pausing. Touch screens get ☰ and NOTE buttons.
 - The station choices (outfit, charms, candles) use the same frame. In the outfit and toe-tag name choice one row is
   highlighted: the wheel (or the mouse over a row) moves it, E / Enter / a click takes it, keys 1-5 or a tap take a row
-  at once (`moveChoice` in `main.js`). While a choice is open the hint line steps aside
+  at once (`moveChoice` in `main.js`). The candles go one step after the other: the wheel picks the color, E / a click
+  confirms it, the wheel picks how many, E / a click lights them; Q goes back a step (`candleStep`). While a choice is
+  open the hint line steps aside
   (`body.choosing`). The page-wide `canvas` rule pins the game canvas full screen, so any other canvas in the HUD
   (the charm pictures) must reset `position`, or it escapes its box.
 - `src/touch.js` — phone/tablet controls (floating stick, drag-to-look, action buttons); feeds the same `input` object as the keyboard. Phones and tablets (a coarse main pointer) start with them; on a laptop with a touch screen they follow what is used: a mouse click hides them and grabs the pointer, a touch brings them back (`setTouchMode`).
