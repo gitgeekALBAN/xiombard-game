@@ -58,7 +58,7 @@ the run can be lost. Every number is in `src/shared/tuning.js` (`TUNING`): chang
   task list shows "Buried X of Y" (Y counted live: `dayTotal`); burying all of them pays $15 (`payQuota`, the reward
   card). The NO DELIVERY button keeps today's hearse away; its load comes tomorrow.
 - **Day length** 2:30 + 1:30 per day, at most 8:00; the night 1:20. A minute before sunset: the sky reddens toward dusk,
-  a drum beats faster, the timer blinks, "One minute to sunset!", "Body outside the fence!" if one is, and graves with a
+  the timer blinks (a heartbeat through the last 15 s, quickening to sunset), "One minute to sunset!", "Body outside the fence!" if one is, and graves with a
   mistake in them glow green.
 - **Supplies:** the run starts with 6 boards and 18 nails; the morning hearse brings +3 boards and +6 nails. Nails are
   shared between coffins (4) and gates (2 per repair).

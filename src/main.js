@@ -449,12 +449,16 @@ function showOver(over) {
   const b = $('restart');
   if (b) b.addEventListener('click', restart);
 }
-// The last minute before sunset: a drum that beats faster and faster.
+// The last seconds before sunset: a heartbeat, lub-dub, from BEAT_FROM seconds left, quickening from a calm 70
+// beats a minute to a racing 150 at sunset. The minute before that is quiet: the red sky, the blinking timer and the
+// warning say it.
+const BEAT_FROM = 15;
 let sunsetLeft = -1, drumAcc = 0;
 function sunsetDrum(dt) {
-  if (sunsetLeft < 0) { drumAcc = 0; return; }
+  if (sunsetLeft < 0 || sunsetLeft > BEAT_FROM) { drumAcc = 1; return; } // the first beat comes at once
   drumAcc += dt;
-  if (drumAcc >= 0.3 + 0.7 * Math.min(1, sunsetLeft / 60)) { drumAcc = 0; sfx('drum'); }
+  const bpm = 70 + 80 * (1 - sunsetLeft / BEAT_FROM);
+  if (drumAcc >= 60 / bpm) { drumAcc = 0; sfx('heartbeat'); }
 }
 // Hints are written by the host in keyboard terms; on a touch screen show the button names instead.
 const TOUCH_WORDS = [[/Hold F/g, 'Hold WORK'], [/\bE:/g, 'GRAB:'], [/(?:wheel and E, or )?[kK]eys 1-[45] · Q to cancel/g, 'tap one · THROW to cancel'], [/Right-click to throw/g, 'THROW to throw'], [/E to pick up/g, 'Tap GRAB'], [/E to drop/g, 'GRAB to drop'], [/Click to whack/g, 'Tap GRAB to whack'],
