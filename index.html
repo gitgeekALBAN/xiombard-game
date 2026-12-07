@@ -326,7 +326,8 @@
       #wardrobe h3, #candles h3 { color: var(--gq-gold); letter-spacing: .16em; font-size: 12px; border-bottom: 1px solid var(--gq-line2); padding-bottom: 6px; }
       #candles h3 b { color: var(--gq-cream); }
       #wardrobe button, #candles button { background: rgba(0, 0, 0, .25); color: var(--gq-cream); border: 1px solid var(--gq-line2); border-radius: 2px; box-shadow: none; }
-      #wardrobe button:hover, #candles button.on { border-color: var(--gq-line); color: var(--gq-gold); background: rgba(227, 194, 122, .1); }
+      #wardrobe button.on, #candles button.on { border-color: var(--gq-line); color: var(--gq-gold); background: rgba(227, 194, 122, .1); }
+      #wardrobe button.on { box-shadow: inset 3px 0 0 var(--gq-gold); } /* the one the wheel is on: E or a click takes it */
       #wardrobe kbd, #candles kbd, #charms kbd { color: var(--gq-gold); border-color: var(--gq-line); }
       #wardrobe small, #candles small { color: var(--gq-dim); }
       #candles .light { background: rgba(111, 143, 58, .55); color: #f4ffe8; }

@@ -75,7 +75,8 @@ let myCandles = null; // [color, count, name] from the host while my candle choi
 const setCandles = (c, n) => { input.cc = Math.max(0, Math.min(CANDLES.length - 1, c)); input.cn = Math.max(1, Math.min(MAX_CANDLES, n)); };
 addEventListener('wheel', (e) => {
   if (!playing || !e.deltaY) return;
-  if (myCharm >= 0) pickCharm(myCharm + Math.sign(e.deltaY));
+  if (choosing && choiceN) moveChoice(Math.sign(e.deltaY)); // the outfit or name choice: the wheel moves the highlight
+  else if (myCharm >= 0) pickCharm(myCharm + Math.sign(e.deltaY));
   else if (myCandles) setCandles(myCandles[0], myCandles[1] - Math.sign(e.deltaY)); // wheel up: one more
 }, { passive: true });
 let playing = false;
@@ -90,6 +91,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape') { if (ui.open) { ui.close(); lockPointer(); } else ui.show(); return; }
   if (e.code === 'KeyN') { notePinned = !notePinned; lastCard = ''; }
   keys.add(e.code);
+  if (choosing && choiceN && (e.code === 'KeyE' || e.code === 'Enter')) { pickOutfit(choiceSel); return; } // take the highlighted one
   if (e.code === 'KeyE') input.g++;
   if (e.code === 'KeyQ') input.th++;
   if (e.code === 'KeyR') input.fl++;
@@ -115,6 +117,7 @@ canvas.addEventListener('pointerdown', (e) => {
   unlockAudio();
   if (ui.open) { ui.close(); lockPointer(); return; } // a click on the game resumes
   if (document.pointerLockElement !== canvas) { lockPointer(); return; }
+  if (e.button === 0 && choosing && choiceN) { pickOutfit(choiceSel); return; } // a click takes the highlighted one
   if (e.button === 0) { input.wk++; lmbHeld = true; } // left click: swing the shovel (E picks things up), or dig at a plot
   if (e.button === 2) input.th++;
 });
@@ -296,8 +299,12 @@ function renderCard(me) {
 }
 
 // The outfit choice at the dressing table: a list of the outfits, picked with keys 1-5 or a tap.
-// The outfit choice (dressing table) and the name choice (registry desk) share one panel: keys 1-5 or a tap.
-let choiceKey = '', choiceN = 0;
+// The outfit choice (dressing table) and the name choice (registry desk) share one panel. One row is highlighted:
+// the wheel (or the mouse over a row) moves the highlight and E, Enter or a click takes it; keys 1-5 or a tap take a
+// row at once.
+let choiceKey = '', choiceN = 0, choiceSel = 0;
+function showChoice() { $('wardrobe').querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === choiceSel)); }
+function moveChoice(d) { choiceSel = (choiceSel + d + choiceN) % choiceN; showChoice(); }
 function renderWardrobe(me) {
   const names = me && me.nm, open = !!(me && (me.choose || names));
   const key = names ? 'n:' + names.join('|') : open ? 'outfits' : '';
@@ -311,7 +318,10 @@ function renderWardrobe(me) {
   const items = names || OUTFITS.map((o) => o.label);
   choiceN = items.length;
   el.innerHTML = `<h3>${names ? 'WRITE ON THE TOE TAG' : 'DRESS THEM IN'}</h3>` + items.map((t, i) => `<button data-i="${i}"><kbd>${i + 1}</kbd>${escapeHtml(t)}</button>`).join('')
-    + `<small>${names ? 'check the name on the note · ' : ''}${touch.active ? 'THROW to cancel' : 'Q to cancel'}</small>`;
+    + `<small>${names ? 'check the name on the note<br>' : ''}${touch.active ? 'tap one · THROW to cancel' : 'wheel to choose · E or click to take · 1-' + items.length + ' · Q to cancel'}</small>`;
+  choiceSel = 0;
+  showChoice();
+  el.querySelectorAll('button').forEach((b, i) => b.addEventListener('pointerenter', () => { choiceSel = i; showChoice(); }));
   for (const b of el.querySelectorAll('button')) b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); pickOutfit(+b.dataset.i); });
 }
 
@@ -422,7 +432,7 @@ function sunsetDrum(dt) {
   if (drumAcc >= 0.3 + 0.7 * Math.min(1, sunsetLeft / 60)) { drumAcc = 0; sfx('drum'); }
 }
 // Hints are written by the host in keyboard terms; on a touch screen show the button names instead.
-const TOUCH_WORDS = [[/Hold F/g, 'Hold WORK'], [/\bE:/g, 'GRAB:'], [/keys 1-[45] · Q to cancel/g, 'tap one · THROW to cancel'], [/Right-click to throw/g, 'THROW to throw'], [/E to pick up/g, 'Tap GRAB'], [/E to drop/g, 'GRAB to drop'], [/Click to whack/g, 'Tap GRAB to whack'],
+const TOUCH_WORDS = [[/Hold F/g, 'Hold WORK'], [/\bE:/g, 'GRAB:'], [/(?:wheel and E, or )?[kK]eys 1-[45] · Q to cancel/g, 'tap one · THROW to cancel'], [/Right-click to throw/g, 'THROW to throw'], [/E to pick up/g, 'Tap GRAB'], [/E to drop/g, 'GRAB to drop'], [/Click to whack/g, 'Tap GRAB to whack'],
   [/Click to drop/g, 'GRAB to drop'], [/Press R/g, 'Tap LIMP']];
 const hintText = (h) => (touch.active ? TOUCH_WORDS.reduce((t, [re, w]) => t.replace(re, w), h) : h);
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

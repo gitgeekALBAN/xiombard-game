@@ -165,7 +165,9 @@ Live: https://gitgeekalban.github.io/xiombard-game/
   screen eases the game to a halt for the whole crew (decided 2026-12-07): a guest sends `ps` in its input, the host
   sends who paused it in the state (`st.pause`) and every screen shows "Paused by ..."; the network keeps running.
   "Pause the game: No" in someone's settings keeps their menu from pausing. Touch screens get ☰ and NOTE buttons.
-- The station choices (outfit, charms, candles) use the same frame; while one is open the hint line steps aside
+- The station choices (outfit, charms, candles) use the same frame. In the outfit and toe-tag name choice one row is
+  highlighted: the wheel (or the mouse over a row) moves it, E / Enter / a click takes it, keys 1-5 or a tap take a row
+  at once (`moveChoice` in `main.js`). While a choice is open the hint line steps aside
   (`body.choosing`). The page-wide `canvas` rule pins the game canvas full screen, so any other canvas in the HUD
   (the charm pictures) must reset `position`, or it escapes its box.
 - `src/touch.js` — phone/tablet controls (floating stick, drag-to-look, action buttons); feeds the same `input` object as the keyboard. Phones and tablets (a coarse main pointer) start with them; on a laptop with a touch screen they follow what is used: a mouse click hides them and grabs the pointer, a touch brings them back (`setTouchMode`).

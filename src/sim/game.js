@@ -1461,8 +1461,8 @@ export class Sim {
     return this.chapelKey(p);
   }
   morgueHint(p) {
-    if (p.choose) return 'Pick an outfit: keys 1-5 · Q to cancel';
-    if (p.naming) return 'Which name is on the note? Keys 1-4 · Q to cancel';
+    if (p.choose) return 'Pick an outfit: wheel and E, or keys 1-5 · Q to cancel';
+    if (p.naming) return 'Which name is on the note? Wheel and E, or keys 1-4 · Q to cancel';
     const wk = this.windowNear(p);
     if (wk) {
       const s = this.windows[wk].state, name = WINDOW_LABEL[wk];
