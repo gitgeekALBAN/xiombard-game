@@ -1428,6 +1428,20 @@ export class Sim {
     this.emit('toast', { text: this.noDelivery ? 'NO DELIVERY TODAY. Tomorrow brings them all!' : 'Deliveries are back on for today', pos, big: true });
   }
 
+  // A coffin on the belt: slides from the slot to the middle of the table in BELT_TIME, then lands as an ordinary coffin.
+  updateBelt() {
+    for (const c of this.ents) {
+      if (c.kind !== 'coffin' || !c.belt) continue;
+      const b = c.body, k = Math.min(1, (this.time - c.belt.t) / 2.4), S = MORGUE.stock;
+      b.position.set(S.x, S.top + COFFIN.hy + 0.03, c.belt.z0 + (c.belt.z1 - c.belt.z0) * k);
+      b.velocity.set(0, 0, k < 1 ? (c.belt.z1 - c.belt.z0) / 2.4 : 0);
+      if (k >= 1) {
+        c.belt = null;
+        b.type = CANNON.Body.DYNAMIC; b.mass = 25; b.updateMassProperties(); b.collisionFilterMask = ALL; b.velocity.setZero(); b.wakeUp();
+        this.emit('sfx', { name: 'thud', pos: [S.x, S.top + 0.3, S.z] });
+      }
+    }
+  }
   // The coffin waiting on the stock table, if any.
   stockCoffin() {
     const S = MORGUE.stock;
@@ -1443,11 +1457,14 @@ export class Sim {
     if (this.coffinStock <= 0 || this.stockCoffin() || this.ents.filter((e) => e.kind === 'coffin').length >= 8) return;
     const onTable = (q) => Math.abs(q.x - S.x) < S.hx + 0.3 && Math.abs(q.z - S.z) < S.hz + 0.3 && q.y > S.top - 0.3;
     if (this.ents.some((e) => (e.kind === 'digger' && onTable(this.feet(e))) || (e.kind === 'corpse' && onTable(e.bodies[0].position)))) return;
-    this.spawnCoffin(S.x, S.top + 0.02, S.z, S.hx > S.hz ? Math.PI / 2 : 0);
     this.coffinStock--;
-    if (quiet) return;
-    this.emit('sfx', { name: 'thud', pos: [S.x, S.top + 0.3, S.z] });
-    this.emit('toast', { text: 'A coffin from the stockroom', pos: [S.x, S.top + 1.2, S.z] });
+    if (quiet) { this.spawnCoffin(S.x, S.top + 0.02, S.z, Math.PI / 2); return; }
+    // it rides in on the belt: out of the slot in the south wall, across the rollers onto the table
+    const c = this.spawnCoffin(S.x, S.top + 0.03, MORGUE.z0 - 0.62, Math.PI / 2);
+    c.body.type = CANNON.Body.KINEMATIC; c.body.collisionFilterMask = 0; c.body.updateMassProperties();
+    c.belt = { t: this.time, z0: MORGUE.z0 - 0.62, z1: S.z };
+    this.emit('sfx', { name: 'shutter', pos: [S.x, S.top + 0.3, MORGUE.z0] });
+    this.emit('toast', { text: 'A coffin rides in on the belt', pos: [S.x, S.top + 1.2, S.z] });
   }
   // The workbench in the carpenter's corner by the shed: E opens it, and the digger hammers a coffin together to the
   // beat (the timing game runs on that player's screen, main.js: runQte). The result comes back in the input (qk/qv:
@@ -1463,7 +1480,7 @@ export class Sim {
     const pos = [CARPENTER.x, 1.8, CARPENTER.z];
     if (hits >= TUNING.craftHits) {
       this.coffinStock++;
-      this.emit('toast', { text: `A coffin! Off to the stockroom (${this.coffinStock} in stock)`, pos, big: true });
+      this.emit('toast', { text: `A coffin! It goes onto the belt (${this.coffinStock} waiting)`, pos, big: true });
       this.emit('sfx', { name: 'bury', pos });
     } else {
       this.emit('toast', { text: `Botched it (${hits}/${TUNING.craftNotes} in time). Try again`, pos });
@@ -1508,11 +1525,11 @@ export class Sim {
       return on ? `E: pick up ${on.name} · the next one comes in when the table is clear` : 'E: take the body in through the hatch';
     }
     if (p.craft) return 'Hammer to the beat: 1-4 or Q W E R as each nail reaches the line · X: stop';
-    if (this.atBench(p)) return `E: build a coffin at the workbench (${this.coffinStock} in the stockroom)`;
+    if (this.atBench(p)) return `E: build a coffin at the workbench (${this.coffinStock} waiting for the belt)`;
     {
       const S = MORGUE.stock, q = p.body.position;
       if (!this.stockCoffin() && insideMorgue(q.x, q.z) && Math.abs(q.x - S.x) < S.hx + 1 && Math.abs(q.z - S.z) < S.hz + 1.2)
-        return this.coffinStock > 0 ? 'A coffin is on its way from the stockroom' : 'No coffins left: build one at the workbench by the shed';
+        return this.coffinStock > 0 ? 'A coffin is on its way, on the belt' : 'No coffins left: build one at the workshop (the doorway in the west wall)';
     }
     if (this.nearStation(p, MORGUE.desk)) {
       const reg = this.stationBody(p, MORGUE.desk);
@@ -2131,6 +2148,7 @@ export class Sim {
     this.updateGates(h);
     this.updateTruck(h);
     this.updateTraps();
+    this.updateBelt();
     for (const e of [...this.ents]) if (e.z) this.updateWalker(e, h);
     for (const e of this.ents) if (e.kind === 'digger') this.updatePlayer(e, h);
     for (const e of this.ents) if (e.kind === 'digger' && e.grab) this.updateHand(e, h);

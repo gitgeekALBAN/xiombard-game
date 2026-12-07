@@ -15,8 +15,9 @@ outfit choice (keys 1-5 or tap; hold F to change later) → on the **chapel** bi
 the wheel / keys 1-4 / a tap pick one, E hums the blessing for 3 s (`RITES`: four made-up charms — never real religious
 symbols) → lay it in a coffin on the stock table (coffins are built at the **workbench** in the carpenter's corner by the
 shed: E opens a timing game, nails fall down four lanes, hit 1-4 or Q W E R as each reaches the line, 6 of 8 in time
-builds one; it goes into the stockroom (`coffinStock`, shown in the task list) and comes out on the stock table when
-it is clear; the run starts with 2 in stock and 1 on the table: `openBench`/`finishBench` in the sim, `startQte` in
+builds one; it waits its turn (`coffinStock`, shown in the task list) and rides in on a belt through a slot in the
+south wall onto the stock table when the table is clear (`updateBelt`; the workshop is reached through an open doorway in
+the morgue's west wall, `MORGUE.workshopDoor`, the bench under a lean-to outside it); the run starts with 2 in stock and 1 on the table: `openBench`/`finishBench` in the sim, `startQte` in
 `main.js`, numbers in `TUNING`) (along the south wall by the door) → close the
 lid (F) → optionally nail it shut (F, 4 nails, a hammer blow per nail; the digger holds a hammer instead of the shovel
 while nailing or repairing) → carry it out the south door to a dug grave → fill it → E
@@ -97,8 +98,8 @@ A dressed body wears the outfit on its body too, not just the hat, scarf, mitten
 `corpses.js` paints a garment over the body (`uSuit` in `chars/material.js`): the tuxedo a black jacket with a white
 shirt front and a red bow tie, the sailor suit a navy square collar with a white stripe, the clown a polka-dot smock
 with a ruff and pompom buttons, the gown purple folds with a lace neckline and a sash, the pajamas stripes and buttons.
-The costumes on the dressing room rail are real garments on wooden hangers (tux with tails, sailor suit, clown smock with
-pompoms and a party hat, a long purple gown, striped pajamas with a nightcap), built in `view/morgue.js`.
+The costumes on the dressing room rail hang on wooden hangers, each with its name on a card, painted the way the outfit
+looks on a body (cut-outs drawn into one canvas in `view/morgue.js`), spaced so none overlaps the next.
 Each missed item (no tag, wrong outfit, wrong or no blessing, not nailed, wrong or no candles) adds 1 `unrest` to the
 grave and scores fewer peace points. A station's first E does its job; the next E picks the body up.
 Corpses slip out of your arms when you run, a coffin is too heavy for one, players can go limp and carry each other.
