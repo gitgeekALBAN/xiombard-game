@@ -404,7 +404,7 @@ function applyState(st) {
   renderCandles(st.players.find((p) => p.id === myId));
   { const me = st.players.find((p) => p.id === myId); if (me && me.qte && !qte) startQte(); else if (me && !me.qte && qte && !qte.sent) stopQte(); }
   { const me = st.players.find((p) => p.id === myId), inf = !!(me && me.inf); document.body.classList.toggle('infected', inf); } // only my own bite shows (the task list says it too)
-  document.body.classList.toggle('choosing', choosing || myCharm >= 0 || !!myCandles); // a choice is open: the hint line steps aside
+  document.body.classList.toggle('choosing', choosing || myCharm >= 0 || !!myCandles || !!qte); // a choice is open: the hint line steps aside
   if (st.phase) {
     const [night, left, day, light, zombies, warn, arc = 0.5] = st.phase;
     setSkyArc(arc, !!night); // the sun and the moon cross the sky through their half
@@ -550,24 +550,31 @@ function measure(now, dt) {
 }
 
 // ---------- the workbench: a timing game (QTE) ----------
-// The host says my workbench is open (me.qte); the game itself runs here, where the keys are, so its timing is exact.
-// Nails fall down four lanes (1/Q, 2/W, 3/E, 4/R), one on every beat; hit the lane's key as a nail crosses the line.
-// Enough in time (TUNING.craftHits of craftNotes) and the coffin is built: the count goes to the host (input qk/qv).
-const LANE_KEYS = [['Digit1', 'Numpad1', 'KeyQ'], ['Digit2', 'Numpad2', 'KeyW'], ['Digit3', 'Numpad3', 'KeyE'], ['Digit4', 'Numpad4', 'KeyR']];
-const QTE_TRAVEL = 1.4, QTE_WINDOW = 0.2, QTE_GOOD = 0.09; // seconds: a nail's fall, the window to hit it, a perfect hit
+// The host says my workbench is open (me.qte); the game runs here, where the keys are, so its timing is exact.
+// In the middle lies a blueprint of a coffin. Nails fly in from four sides (W from the top, A from the left, S from
+// the bottom, D from the right; the arrows too, or a tap on that side): press the key as a nail crosses the ring. Every
+// hit nails the next board onto the blueprint, a miss leaves a red crack; TUNING.craftHits of craftNotes builds it.
+// The count goes to the host (input qk/qv).
+const LANE_KEYS = [['KeyW', 'ArrowUp'], ['KeyA', 'ArrowLeft'], ['KeyS', 'ArrowDown'], ['KeyD', 'ArrowRight']];
+const LANE_DIR = [[0, -1], [-1, 0], [0, 1], [1, 0]], LANE_TXT = 'WASD';
+const QTE_TRAVEL = 1.3, QTE_WINDOW = 0.2, QTE_GOOD = 0.09; // seconds: a nail's flight, the window to hit it, a perfect hit
+const QS = 400, QC = QS / 2, QR = 128; // the canvas, its middle, the ring the nails must be hit on
 let qte = null;
 window.__qte = () => qte; // scripted tests
 function startQte() {
   const t0 = performance.now() / 1000 + 1.2, notes = [];
   let last = -1;
-  for (let i = 0; i < TUNING.craftNotes; i++) { let lane = Math.floor(Math.random() * 4); if (lane === last) lane = (lane + 1 + Math.floor(Math.random() * 3)) % 4; last = lane; notes.push({ lane, t: t0 + i * TUNING.craftBeat, state: 0, el: null }); }
-  qte = { notes, hits: 0, sent: false, end: notes[notes.length - 1].t + QTE_WINDOW + 0.2 };
+  for (let i = 0; i < TUNING.craftNotes; i++) { let lane = Math.floor(Math.random() * 4); if (lane === last) lane = (lane + 1 + Math.floor(Math.random() * 3)) % 4; last = lane; notes.push({ lane, t: t0 + i * TUNING.craftBeat, state: 0, at: 0 }); }
+  qte = { notes, hits: 0, boards: [], sent: false, done: 0, flash: [0, 0, 0, 0], wrong: [0, 0, 0, 0], end: notes[notes.length - 1].t + QTE_WINDOW + 0.2 };
   const el = $('qte');
-  el.innerHTML = '<h3>BUILD A COFFIN <small>hit the key as each nail reaches the line</small></h3><div class="lanes">'
-    + LANE_KEYS.map((k, i) => `<div class="lane" data-l="${i}"><div class="hit"><kbd>${i + 1}</kbd><kbd>${'QWER'[i]}</kbd></div></div>`).join('')
-    + `</div><div class="score"><b>0</b> / ${TUNING.craftNotes} · need ${TUNING.craftHits}</div><small>${touch.active ? 'tap a lane in time · THROW to stop' : 'X to stop'}</small>`;
-  for (const n of notes) { n.el = document.createElement('i'); n.el.className = 'nail'; el.querySelector(`.lane[data-l="${n.lane}"]`).appendChild(n.el); }
-  el.querySelectorAll('.lane').forEach((l) => l.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); qteHit(+l.dataset.l); }));
+  el.innerHTML = `<h3>BUILD A COFFIN <small>press W A S D as each nail crosses the ring</small></h3><canvas width="${QS}" height="${QS}"></canvas>`
+    + `<div class="score"><b>0</b> boards · need ${TUNING.craftHits} of ${TUNING.craftNotes}</div><small>${touch.active ? 'tap the side the nail comes from · THROW to stop' : 'X to stop'}</small>`;
+  const cv = el.querySelector('canvas');
+  cv.addEventListener('pointerdown', (ev) => { // a tap: the side of the canvas it lands on
+    ev.preventDefault(); ev.stopPropagation();
+    const r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width - 0.5, y = (ev.clientY - r.top) / r.height - 0.5;
+    qteHit(Math.abs(x) > Math.abs(y) ? (x < 0 ? 1 : 3) : (y < 0 ? 0 : 2));
+  });
   el.classList.add('show');
 }
 function stopQte() { qte = null; $('qte').classList.remove('show'); $('qte').innerHTML = ''; }
@@ -583,33 +590,94 @@ function qteHit(lane) {
   const now = performance.now() / 1000;
   let best = null;
   for (const n of qte.notes) if (n.state === 0 && Math.abs(n.t - now) < QTE_WINDOW && (!best || Math.abs(n.t - now) < Math.abs(best.t - now))) best = n;
-  const laneEl = $('qte').querySelector(`.lane[data-l="${lane}"]`);
   if (best && best.lane === lane) {
-    best.state = 1; qte.hits++;
-    best.el.className = 'nail ' + (Math.abs(best.t - now) < QTE_GOOD ? 'great' : 'good');
+    best.state = Math.abs(best.t - now) < QTE_GOOD ? 1 : 3; best.at = now; qte.hits++;
+    qte.boards.push({ ok: true, at: now });
+    qte.flash[lane] = now;
     sfx('bonk');
-    laneEl.classList.remove('flash'); void laneEl.offsetWidth; laneEl.classList.add('flash');
   } else {
-    if (best) { best.state = 2; best.el.className = 'nail miss'; }
+    if (best) { best.state = 2; best.at = now; qte.boards.push({ ok: false, at: now }); }
+    qte.wrong[lane] = now;
     sfx('thud');
-    laneEl.classList.remove('wrong'); void laneEl.offsetWidth; laneEl.classList.add('wrong');
   }
   $('qte').querySelector('.score b').textContent = qte.hits;
+}
+// the blueprint and the flying nails, drawn every frame
+function qteDraw(now) {
+  const cv = $('qte').querySelector('canvas');
+  if (!cv) return;
+  const g = cv.getContext('2d');
+  // blueprint paper: deep blue, a fine grid, a pale border
+  g.fillStyle = '#163a6b'; g.fillRect(0, 0, QS, QS);
+  g.strokeStyle = 'rgba(190,220,255,0.12)'; g.lineWidth = 1;
+  for (let k = 0; k <= QS; k += 20) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, QS); g.moveTo(0, k); g.lineTo(QS, k); g.stroke(); }
+  g.strokeStyle = 'rgba(220,235,255,0.5)'; g.lineWidth = 2; g.strokeRect(6, 6, QS - 12, QS - 12);
+  // the coffin: a toe-pincher outline, head up, with its boards across it
+  const W = 46, Wh = 58, H = 106, sh = -54; // half widths at foot / shoulder, half height, shoulder y offset
+  const outline = () => { g.beginPath(); g.moveTo(QC - 28, QC - H); g.lineTo(QC + 28, QC - H); g.lineTo(QC + Wh, QC + sh); g.lineTo(QC + W - 12, QC + H); g.lineTo(QC - W + 12, QC + H); g.lineTo(QC - Wh, QC + sh); g.closePath(); };
+  const N = TUNING.craftNotes, bh = (2 * H) / N;
+  g.save(); outline(); g.clip();
+  qte.boards.forEach((b, k) => { // from the foot up: the latest board drops into place
+    const y = QC + H - (k + 1) * bh, drop = Math.max(0, 1 - (now - b.at) / 0.18) * 30;
+    if (b.ok) {
+      g.fillStyle = k % 2 ? '#a8723f' : '#b98247'; g.fillRect(QC - 70, y - drop, 140, bh - 1.5);
+      g.strokeStyle = 'rgba(70,40,20,0.55)'; g.lineWidth = 1; for (let q = 0; q < 3; q++) { g.beginPath(); g.moveTo(QC - 70, y - drop + 5 + q * 7); g.bezierCurveTo(QC - 20, y - drop + 3 + q * 7, QC + 20, y - drop + 8 + q * 7, QC + 70, y - drop + 5 + q * 7); g.stroke(); } // grain
+      g.fillStyle = '#2a2230'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(QC + sx * 34, y - drop + bh / 2, 2.6, 0, Math.PI * 2); g.fill(); } // nail heads
+    } else { // a split board: a red crack where it should be
+      g.strokeStyle = '#ff6a5a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(QC - 60, y + bh * 0.3); g.lineTo(QC - 20, y + bh * 0.7); g.lineTo(QC + 10, y + bh * 0.25); g.lineTo(QC + 60, y + bh * 0.65); g.stroke();
+    }
+  });
+  g.restore();
+  // the drawing's lines: the outline, the board lines still to fill, a cross on the lid, measurements
+  g.strokeStyle = '#e6f2ff'; g.lineWidth = 2.5; outline(); g.stroke();
+  g.setLineDash([5, 5]); g.lineWidth = 1; g.strokeStyle = 'rgba(230,242,255,0.55)';
+  for (let k = qte.boards.length + 1; k < N; k++) { const y = QC + H - k * bh; g.beginPath(); g.moveTo(QC - 62, y); g.lineTo(QC + 62, y); g.stroke(); }
+  g.setLineDash([]);
+  g.strokeStyle = 'rgba(230,242,255,0.6)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(QC + Wh + 14, QC - H); g.lineTo(QC + Wh + 14, QC + H); g.stroke();
+  for (const y of [QC - H, QC + H]) { g.beginPath(); g.moveTo(QC + Wh + 8, y); g.lineTo(QC + Wh + 20, y); g.stroke(); }
+  g.fillStyle = 'rgba(230,242,255,0.75)'; g.font = '11px ui-monospace, monospace'; g.save(); g.translate(QC + Wh + 28, QC); g.rotate(Math.PI / 2); g.textAlign = 'center'; g.fillText('2.24 m', 0, 0); g.restore();
+  g.textAlign = 'left'; g.fillText('COFFIN No. ' + (1 + ((Math.floor(qte.notes[0].t) % 97))), 14, 24); g.fillText(`boards ${qte.hits}/${TUNING.craftHits}`, 14, QS - 16);
+  // the line that has to be reached: the needed boards
+  { const y = QC + H - TUNING.craftHits * bh; g.strokeStyle = 'rgba(240,200,120,0.85)'; g.setLineDash([2, 4]); g.beginPath(); g.moveTo(QC - Wh - 10, y); g.lineTo(QC + Wh + 6, y); g.stroke(); g.setLineDash([]); }
+  // the ring the nails must be hit on, with a key on each side
+  g.strokeStyle = 'rgba(240,200,120,0.55)'; g.lineWidth = 2; g.beginPath(); g.arc(QC, QC, QR, 0, Math.PI * 2); g.stroke();
+  LANE_DIR.forEach(([dx, dy], l) => {
+    const x = QC + dx * QR, y = QC + dy * QR, fl = now - qte.flash[l] < 0.2, wr = now - qte.wrong[l] < 0.2;
+    g.fillStyle = fl ? '#a9e07a' : wr ? '#e2584a' : 'rgba(18,13,26,0.85)'; g.strokeStyle = '#f0c060'; g.lineWidth = 2;
+    g.beginPath(); g.roundRect(x - 17, y - 17, 34, 34, 6); g.fill(); g.stroke();
+    g.fillStyle = fl || wr ? '#120d1a' : '#f0c060'; g.font = 'bold 18px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(LANE_TXT[l], x, y + 1);
+  });
+  // the nails, flying in along their four paths from the edge to the ring
+  for (const n of qte.notes) {
+    const k = 1 - (n.t - now) / QTE_TRAVEL; // 0 at the edge .. 1 on the ring
+    if (k < 0 || (n.state !== 0 && now - n.at > 0.25)) continue;
+    const [dx, dy] = LANE_DIR[n.lane], r = QC + 10 - (QC + 10 - QR) * Math.min(1.25, k);
+    const x = QC + dx * r, y = QC + dy * r;
+    g.save(); g.translate(x, y); g.rotate(Math.atan2(-dy, -dx));
+    g.globalAlpha = n.state === 0 ? 1 : 1 - (now - n.at) / 0.25;
+    g.fillStyle = n.state === 1 ? '#a9e07a' : n.state === 3 ? '#e3c27a' : n.state === 2 ? '#e2584a' : '#d6d8e2';
+    g.strokeStyle = '#120d1a'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(-14, -9); g.lineTo(-10, -9); g.lineTo(-10, -3); g.lineTo(12, -2); g.lineTo(18, 0); g.lineTo(12, 2); g.lineTo(-10, 3); g.lineTo(-10, 9); g.lineTo(-14, 9); g.closePath(); g.fill(); g.stroke(); // a nail, point first
+    g.restore();
+  }
+  g.globalAlpha = 1;
+  if (qte.sent) { // the verdict, stamped on the drawing
+    const okay = qte.hits >= TUNING.craftHits;
+    g.save(); g.translate(QC, QC + 6); g.rotate(-0.18); g.strokeStyle = okay ? '#a9e07a' : '#e2584a'; g.fillStyle = g.strokeStyle; g.lineWidth = 4;
+    g.strokeRect(-104, -26, 208, 52); g.font = 'bold 28px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(okay ? 'APPROVED' : 'BOTCHED', 0, 2); g.restore();
+  }
 }
 function qteFrame() {
   if (!qte) return;
   const now = performance.now() / 1000, el = $('qte');
-  for (const n of qte.notes) {
-    const k = 1 - (n.t - now) / QTE_TRAVEL; // 0 at the top of the lane .. 1 on the line
-    n.el.style.top = `${(Math.min(1.15, k) * 82).toFixed(1)}%`;
-    n.el.style.opacity = k < 0 ? 0 : n.state === 1 ? Math.max(0, 1 - (now - n.t) * 4) : 1;
-    if (n.state === 0 && now - n.t > QTE_WINDOW) { n.state = 2; n.el.className = 'nail miss'; }
-  }
+  for (const n of qte.notes) if (n.state === 0 && now - n.t > QTE_WINDOW) { n.state = 2; n.at = now; qte.boards.push({ ok: false, at: now }); }
+  qteDraw(now);
   if (!qte.sent && now > qte.end) {
     qte.sent = true;
     input.qv = qte.hits; input.qk = (input.qk || 0) + 1; // tell the host
-    el.querySelector('.score').innerHTML = qte.hits >= TUNING.craftHits ? '<b>Coffin built!</b>' : `<b>${qte.hits}</b> / ${TUNING.craftNotes}: botched`;
-    setTimeout(stopQte, 1100);
+    el.querySelector('.score').innerHTML = qte.hits >= TUNING.craftHits ? '<b>Coffin built!</b> It goes onto the belt' : `<b>${qte.hits}</b> of ${TUNING.craftHits} boards: botched, try again`;
+    setTimeout(stopQte, 1400);
   }
 }
 

@@ -14,8 +14,9 @@ the name as written, right or wrong: `toeTag` in `view.js`) → on the dressing 
 outfit choice (keys 1-5 or tap; hold F to change later) → on the **chapel** bier (south-west corner), E takes the charms,
 the wheel / keys 1-4 / a tap pick one, E hums the blessing for 3 s (`RITES`: four made-up charms — never real religious
 symbols) → lay it in a coffin on the stock table (coffins are built at the **workbench** in the carpenter's corner by the
-shed: E opens a timing game, nails fall down four lanes, hit 1-4 or Q W E R as each reaches the line, 6 of 8 in time
-builds one; it waits its turn (`coffinStock`, shown in the task list) and rides in on a belt through a slot in the
+shed: E opens a timing game over a blueprint of a coffin: nails fly in from four sides, W A S D (or the arrows, or a tap on
+that side) as each crosses the ring; every hit nails a board onto the drawing, a miss leaves a red crack; 6 of 8 builds
+one; it waits its turn (`coffinStock`, shown in the task list) and rides in on a belt through a slot in the
 south wall onto the stock table when the table is clear (`updateBelt`; the workshop is reached through an open doorway in
 the morgue's west wall, `MORGUE.workshopDoor`, the bench under a lean-to outside it); the run starts with 2 in stock and 1 on the table: `openBench`/`finishBench` in the sim, `startQte` in
 `main.js`, numbers in `TUNING`) (along the south wall by the door) → close the

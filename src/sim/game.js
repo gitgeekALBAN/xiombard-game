@@ -1524,7 +1524,7 @@ export class Sim {
       const on = this.bodiesOn(MORGUE.table)[0];
       return on ? `E: pick up ${on.name} · the next one comes in when the table is clear` : 'E: take the body in through the hatch';
     }
-    if (p.craft) return 'Hammer to the beat: 1-4 or Q W E R as each nail reaches the line · X: stop';
+    if (p.craft) return 'Nail the boards: W A S D as each nail crosses the ring · X: stop';
     if (this.atBench(p)) return `E: build a coffin at the workbench (${this.coffinStock} waiting for the belt)`;
     {
       const S = MORGUE.stock, q = p.body.position;
