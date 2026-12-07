@@ -130,6 +130,7 @@ export class Sim {
     // the two road gates: open by day, a body across the opening by night (see updateGates)
     this.gates = GATES.map((g) => ({ ...g, hp: TUNING.gateHp, open: true, body: null, work: 0, patches: 0, bashSfx: 0 }));
     this.coffinStock = TUNING.coffinStock + 1; // one of them goes straight onto the stock table
+    this.faxQueue = []; // bodies whose delivery note is waiting on the fax
     this.restockCoffin(true);
     // the first hearse sets off a moment after the start, once the crew is in (its load depends on how many play)
   }
@@ -1326,10 +1327,12 @@ export class Sim {
     this.rideIn(body);
     body.greeted = true;
     for (const n of this.notesOf(body)) this.removeEnt(n); // one note per body
-    this.spawnNote(body, tb.x + tb.hx - 0.22, tb.top + 0.01, tb.z - tb.hz + 0.16, 0.12); // its note, at the front corner of the table
+    if (!this.faxQueue.includes(body.id)) this.faxQueue.push(body.id); // its note comes in on the fax in the office
     this.truck.t = this.time; // the driver waits again for the next one (see the 'wait' state in the truck update)
     this.emit('sfx', { name: 'thud', pos: [tb.x, tb.top, tb.z] });
-    this.emit('toast', { text: `Note: ${body.name}, ${outfitLabel(body.suit).toLowerCase()}`, pos: [tb.x, tb.top + 1.1, tb.z] });
+    const F = MORGUE.fax;
+    this.emit('toast', { text: `${body.name} is in. The fax is ringing: their note`, pos: [tb.x, tb.top + 1.1, tb.z] });
+    this.emit('sfx', { name: 'faxRing', pos: [F.x, F.y + 0.3, F.z] });
     return true;
   }
   // The registry desk: E opens a choice of four names that look alike (similarNames); the one picked (pk/pv, like the
@@ -1548,6 +1551,36 @@ export class Sim {
     }
   }
   checkBench(p) { if (p.craft && !this.atBench(p)) p.craft = null; }
+  // The old fax on the clerk's desk: a body taken in at the hatch comes without its note; the note waits on the fax
+  // (faxQueue). E there starts a timing game on that player's screen (main.js: the fax kind of the QTE): every hit
+  // prints a line, enough of them and the delivery note slides out of the tray onto the desk.
+  atFax(p) { const q = p.body.position, F = MORGUE.fax; return !p.rag && !p.grab && insideMorgue(q.x, q.z) && Math.hypot(q.x - F.x, q.z - F.z) < 1.7; }
+  faxWaiting() {
+    this.faxQueue = this.faxQueue.filter((id) => { const b = this.byId(id); return b && b.kind === 'corpse' && !this.notesOf(b).length; });
+    return this.faxQueue.length;
+  }
+  faxText(id) { const b = this.byId(id); return b ? [b.name, outfitLabel(b.suit), riteLabel(b.rite), candleLabel(b.cand)] : null; }
+  openFax(p) {
+    p.fax = { id: this.faxQueue[0], t: this.time };
+    const F = MORGUE.fax;
+    this.emit('sfx', { name: 'faxBeep', pos: [F.x, F.y + 0.3, F.z] });
+  }
+  finishFax(p, hits) {
+    if (!p.fax) return;
+    const body = this.byId(p.fax.id), F = MORGUE.fax, pos = [F.x, F.y + 1.0, F.z];
+    p.fax = null;
+    if (!body) return;
+    if (hits >= TUNING.faxHits) {
+      this.faxQueue = this.faxQueue.filter((id) => id !== body.id);
+      this.spawnNote(body, F.x - 0.5, F.y + 0.01, F.z - 0.12, 0.15); // out of the tray, onto the desk
+      this.emit('sfx', { name: 'faxPrint', pos });
+      this.emit('toast', { text: `A delivery note for ${body.name}`, pos, big: true });
+    } else {
+      this.emit('sfx', { name: 'thud', pos });
+      this.emit('toast', { text: 'PAPER JAM! Try again', pos });
+    }
+  }
+  checkFax(p) { if (p.fax && !this.atFax(p)) p.fax = null; }
   // E in the morgue: take a body in at the hatch, write the name tag at the registry desk, choose an outfit at the
   // dressing table. False when none of that applies, so the usual grab / shovel swing happens.
   // The next body comes through the hatch only onto a clear intake table: with one lying there, E picks it up.
@@ -1585,6 +1618,8 @@ export class Sim {
       return on ? `E: pick up ${on.name} · the next one comes in when the table is clear` : 'E: take the body in through the hatch';
     }
     if (p.craft) return 'Nail the boards: W A S D as each nail crosses the ring · X: stop';
+    if (p.fax) return 'Tune the fax: W A S D as each signal crosses the ring · X: stop';
+    if (this.atFax(p)) { const n = this.faxWaiting(); return n ? `E: print the delivery note on the fax (${n} waiting)` : 'The fax is quiet: no note waiting'; }
     if (this.atBench(p)) return `E: build a coffin at the workbench (${this.coffinStock} waiting for the belt)`;
     {
       const S = MORGUE.stock, q = p.body.position;
@@ -1993,7 +2028,7 @@ export class Sim {
       if (p.grab.ent.kind === 'item' && ODDITIES[p.grab.ent.look].h[0] > 0.5) return 2;
       return 1;
     }
-    if (p.digging || p.craft || p.choose || p.naming || p.chant || p.charm >= 0 || p.candle != null) return 1;
+    if (p.digging || p.craft || p.fax || p.choose || p.naming || p.chant || p.charm >= 0 || p.candle != null) return 1;
     return 0;
   }
   // A bite may infect (BITE_INFECT). Only the one bitten is told (their own HUD: the state carries `inf`, the screen
@@ -2303,20 +2338,21 @@ export class Sim {
       else if (p.grab) this.drop(p, true);
       else if (p.candle != null) this.candleKey(p); // the candle choice is open: light them
       else if (!p.craft && this.atBench(p) && !this.whackable(p).length) this.openBench(p); // the workbench: build a coffin
+      else if (!p.fax && this.atFax(p) && this.faxWaiting()) this.openFax(p); // the fax: print a delivery note
       else if (this.whackable(p).length || this.threatened(p)) this.whack(p);
       else if (!this.morgueKey(p)) { if (this.findGrab(p)) this.grab(p); else if (!this.candleKey(p) && inp.tc) this.whack(p); } // on a touch screen GRAB swings too
     }
     // the mouse's left button only swings the shovel (picking up and putting down is E's: no more grabbing by mistake)
     if (inp.wk !== last.wk) { last.wk = inp.wk; if (!p.grab && !p.choose && !p.naming && p.candle == null && p.charm < 0 && !this.digZone(p)) this.whack(p); }
     if (!p.swingHit && this.time - p.swingT >= SWING_TIME * 0.35) this.landWhack(p);
-    if (inp.th !== last.th) { last.th = inp.th; if (p.choose) p.choose = null; else if (p.naming) p.naming = null; else if (p.craft) p.craft = null; else if (p.candle != null) p.candle = null; else if (p.charm >= 0) this.putCharmsBack(p); else this.throwHeld(p); }
+    if (inp.th !== last.th) { last.th = inp.th; if (p.choose) p.choose = null; else if (p.naming) p.naming = null; else if (p.craft) p.craft = null; else if (p.fax) p.fax = null; else if (p.candle != null) p.candle = null; else if (p.charm >= 0) this.putCharmsBack(p); else this.throwHeld(p); }
     if (p.candle != null) this.readCandleInput(p);
     // the charm in hand: cw is the client's pick (wheel, keys 1-4 or a tap); not while a blessing is under way
     if (p.charm >= 0 && !p.chant && Number.isFinite(inp.cw)) p.charm = ((Math.round(inp.cw) % RITES.length) + RITES.length) % RITES.length;
     if (p.chant) this.updateChant(p);
     // a pick from the outfit choice: pk counts the picks, pv is the outfit (index into OUTFITS)
     if (inp.pk !== last.pk) { last.pk = inp.pk; if (p.choose) this.pickOutfit(p, inp.pv); else if (p.naming) this.pickName(p, inp.pv); }
-    if (inp.qk !== last.qk) { last.qk = inp.qk; this.finishBench(p, +inp.qv || 0); } // the workbench's result
+    if (inp.qk !== last.qk) { last.qk = inp.qk; if (p.fax) this.finishFax(p, +inp.qv || 0); else this.finishBench(p, +inp.qv || 0); } // the timing game's result
 
     if (p.digging) this.doWork(p, h); // dig, fill, close a lid, nail it, repair
     else { p.tool = null; p.work = 0; }
@@ -2424,7 +2460,7 @@ export class Sim {
     // a fresh coffin comes in from the stockroom whenever the stock table is clear
     if (Math.floor(this.time / 2) !== Math.floor((this.time - h) / 2)) this.restockCoffin();
     if (Math.floor(this.time * 5) !== Math.floor((this.time - h) * 5)) {
-      for (const e of this.ents) if (e.kind === 'digger') { this.checkWardrobe(e); this.checkNames(e); this.checkBench(e); this.checkCharms(e); this.checkCandles(e); e.hint = this.hintFor(e); e.card = e.rag ? null : this.cardFor(e); if (e.card) e.memo = e.card; }
+      for (const e of this.ents) if (e.kind === 'digger') { this.checkWardrobe(e); this.checkNames(e); this.checkBench(e); this.checkFax(e); this.checkCharms(e); this.checkCandles(e); e.hint = this.hintFor(e); e.card = e.rag ? null : this.cardFor(e); if (e.card) e.memo = e.card; }
     }
   }
 
@@ -2595,7 +2631,7 @@ export class Sim {
         choose: e.choose ? 1 : 0, card: e.card || null, // choose: the outfit choice is open
         nm: e.naming ? e.naming.names : null, // the registry desk's choice of names is open
         memo: e.card ? null : e.memo || null, // the last note this digger saw (shown on demand with the note key)
-        sw: this.swinging(e) || this.hammering(e) ? 1 : 0, hm: (e.digging && (e.tool === 'nail' || e.tool === 'repair')) || e.craft ? 1 : 0, qte: e.craft ? 1 : 0, hold: e.grab ? e.grab.ent.id : 0, busy: e.grab || e.charm >= 0 ? 1 : 0,
+        sw: this.swinging(e) || this.hammering(e) ? 1 : 0, hm: (e.digging && (e.tool === 'nail' || e.tool === 'repair')) || e.craft ? 1 : 0, qte: e.craft ? 1 : e.fax ? 2 : 0, faxNote: e.fax ? this.faxText(e.fax.id) : null, hold: e.grab ? e.grab.ent.id : 0, busy: e.grab || e.charm >= 0 ? 1 : 0,
         cnd: e.candle != null ? [e.cc, e.cn, this.plots[e.candle].name] : null, // the candle choice: color index, count, whose grave
         inf: e.infected ? 1 : 0, // bitten and infected (shown only on that player's own screen)
         ko: e.ko ? [+Math.min(1, e.ko.n / TUNING.koPresses).toFixed(2), Math.max(0, Math.ceil(TUNING.koTime - (this.time - e.ko.t)))] : null, // knocked out: the ring, seconds left

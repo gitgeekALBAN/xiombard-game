@@ -214,7 +214,7 @@ function restart() {
   view.myId = myId;
   makeBots(nBots);
   for (const [conn, g] of guests) { g.id = sim.addPlayer(g.name).id; g.ver = -1; if (conn.open) conn.send({ t: 'welcome', id: g.id }); }
-  window.__xiom = { sim, view, look, bots };
+  window.__xiom = { sim, view, look, bots, qte: () => qte, qteHit: (l) => qteHit(l) };
   $('over').classList.remove('open');
   lockPointer();
 }
@@ -229,7 +229,7 @@ async function host() {
   // AI teammates so nobody digs alone: ?bots=N (0..5), 3 by default; they step aside for joining humans
   // ?botlog: what the bots are up to; ?botwork: bots run the whole chain (by default they just stand outside)
   makeBots(Math.max(0, Math.min(5, +(q.get('bots') ?? 3))));
-  window.__xiom = { sim, view, look, bots };
+  window.__xiom = { sim, view, look, bots, qte: () => qte, qteHit: (l) => qteHit(l) };
   view.myId = myId;
   startPlaying();
   try {
@@ -405,7 +405,7 @@ function applyState(st) {
   renderWardrobe(st.players.find((p) => p.id === myId));
   renderCharms(st.players.find((p) => p.id === myId));
   renderCandles(st.players.find((p) => p.id === myId));
-  { const me = st.players.find((p) => p.id === myId); if (me && me.qte && !qte) startQte(); else if (me && !me.qte && qte && !qte.sent) stopQte(); }
+  { const me = st.players.find((p) => p.id === myId); if (me && me.qte && !qte) startQte(me.qte === 2 ? me.faxNote : null); else if (me && !me.qte && qte && !qte.sent) stopQte(); }
   { const me = st.players.find((p) => p.id === myId), inf = !!(me && me.inf); document.body.classList.toggle('infected', inf); } // only my own bite shows (the task list says it too)
   document.body.classList.toggle('choosing', choosing || myCharm >= 0 || !!myCandles || !!qte); // a choice is open: the hint line steps aside
   if (st.phase) {
@@ -579,14 +579,16 @@ const QTE_TRAVEL = 1.3, QTE_WINDOW = 0.2, QTE_GOOD = 0.09; // seconds: a nail's 
 const QS = 400, QC = QS / 2, QR = 128; // the canvas, its middle, the ring the nails must be hit on
 let qte = null;
 window.__qte = () => qte; // scripted tests
-function startQte() {
-  const t0 = performance.now() / 1000 + 1.2, notes = [];
+// fax: the note's lines when the fax is being tuned ([name, outfit, charm, candles]), null at the workbench
+function startQte(fax = null) {
+  const t0 = performance.now() / 1000 + 1.2, notes = [], N = fax ? TUNING.faxNotes : TUNING.craftNotes, beat = fax ? TUNING.faxBeat : TUNING.craftBeat;
   let last = -1;
-  for (let i = 0; i < TUNING.craftNotes; i++) { let lane = Math.floor(Math.random() * 4); if (lane === last) lane = (lane + 1 + Math.floor(Math.random() * 3)) % 4; last = lane; notes.push({ lane, t: t0 + i * TUNING.craftBeat, state: 0, at: 0 }); }
-  qte = { notes, hits: 0, boards: [], sent: false, done: 0, flash: [0, 0, 0, 0], wrong: [0, 0, 0, 0], end: notes[notes.length - 1].t + QTE_WINDOW + 0.2 };
+  for (let i = 0; i < N; i++) { let lane = Math.floor(Math.random() * 4); if (lane === last) lane = (lane + 1 + Math.floor(Math.random() * 3)) % 4; last = lane; notes.push({ lane, t: t0 + i * beat, state: 0, at: 0 }); }
+  qte = { fax, need: fax ? TUNING.faxHits : TUNING.craftHits, n: N, notes, hits: 0, boards: [], sent: false, done: 0, flash: [0, 0, 0, 0], wrong: [0, 0, 0, 0], end: notes[notes.length - 1].t + QTE_WINDOW + 0.2 };
   const el = $('qte');
-  el.innerHTML = `<h3>BUILD A COFFIN <small>press W A S D as each nail crosses the ring</small></h3><canvas width="${QS}" height="${QS}"></canvas>`
-    + `<div class="score"><b>0</b> boards · need ${TUNING.craftHits} of ${TUNING.craftNotes}</div><small>${touch.active ? 'tap the side the nail comes from · THROW to stop' : 'X to stop'}</small>`;
+  el.innerHTML = (fax ? '<h3>THE FAX <small>press W A S D as each signal crosses the ring</small></h3>' : '<h3>BUILD A COFFIN <small>press W A S D as each nail crosses the ring</small></h3>')
+    + `<canvas width="${QS}" height="${QS}"></canvas>`
+    + `<div class="score"><b>0</b> ${fax ? 'lines' : 'boards'} · need ${qte.need} of ${N}</div><small>${touch.active ? 'tap the side it comes from · THROW to stop' : 'X to stop'}</small>`;
   const cv = el.querySelector('canvas');
   cv.addEventListener('pointerdown', (ev) => { // a tap: the side of the canvas it lands on
     ev.preventDefault(); ev.stopPropagation();
@@ -612,7 +614,7 @@ function qteHit(lane) {
     best.state = Math.abs(best.t - now) < QTE_GOOD ? 1 : 3; best.at = now; qte.hits++;
     qte.boards.push({ ok: true, at: now });
     qte.flash[lane] = now;
-    sfx('bonk');
+    sfx(qte.fax ? 'faxBeep' : 'bonk');
   } else {
     if (best) { best.state = 2; best.at = now; qte.boards.push({ ok: false, at: now }); }
     qte.wrong[lane] = now;
@@ -620,11 +622,35 @@ function qteHit(lane) {
   }
   $('qte').querySelector('.score b').textContent = qte.hits;
 }
+// The fax's paper: a strip of curling thermal paper; every hit prints the next line of the note, a miss a smudge.
+function faxPaper(g, now) {
+  g.fillStyle = '#2a1f33'; g.fillRect(0, 0, QS, QS);
+  for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(255,240,220,${0.02 + 0.02 * ((k * 37) % 5)})`; g.fillRect((k * 97) % QS, (k * 53) % QS, 2, 2); }
+  const x0 = QC - 82, y0 = QC - 104, w = 164, h = 208;
+  g.save(); g.translate(QC, QC); g.rotate(-0.03); g.translate(-QC, -QC);
+  g.fillStyle = '#efe6cf'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + w, y0); g.lineTo(x0 + w, y0 + h - 12); g.quadraticCurveTo(x0 + w * 0.5, y0 + h + 10, x0, y0 + h - 4); g.closePath(); g.fill();
+  g.strokeStyle = '#120d1a'; g.lineWidth = 3; g.stroke();
+  const f = qte.fax || ['?', '?', '?', '?'];
+  const lines = ['DELIVERY NOTE', f[0], `Dress: ${f[1]}`, `Bless: ${f[2]}`, `Candles: ${f[3]}`, 'handle with care'];
+  qte.boards.forEach((b, k) => {
+    const y = y0 + 26 + k * 30, ink = Math.min(1, (now - b.at) / 0.2);
+    g.globalAlpha = ink; g.textAlign = 'left'; g.textBaseline = 'middle';
+    if (b.ok) { g.fillStyle = '#231d33'; g.font = k === 1 ? 'bold italic 17px Georgia, serif' : k === 0 ? 'bold 12px Georgia, serif' : '13px Georgia, serif'; g.fillText(lines[k] || '', x0 + 12, y, w - 22); }
+    else { g.fillStyle = 'rgba(35,29,51,0.5)'; g.font = '13px ui-monospace, monospace'; g.fillText('#%@&!~?#=%&*@#'.slice(0, 10 + (k % 4)), x0 + 12, y, w - 22); g.fillStyle = 'rgba(35,29,51,0.18)'; g.fillRect(x0 + 8, y - 7, w - 30, 14); }
+    g.globalAlpha = 1;
+  });
+  g.restore();
+  // the print head: a dark bar over the line being printed
+  const y = y0 + 12 + qte.boards.length * 30;
+  g.fillStyle = 'rgba(18,13,26,0.85)'; g.fillRect(x0 - 10, y, w + 20, 6);
+  g.fillStyle = 'rgba(240,200,120,0.85)'; g.font = '11px ui-monospace, monospace'; g.textAlign = 'left'; g.fillText('FAX ~ incoming', 14, 24);
+}
 // the blueprint and the flying nails, drawn every frame
 function qteDraw(now) {
   const cv = $('qte').querySelector('canvas');
   if (!cv) return;
   const g = cv.getContext('2d');
+  if (qte.fax) { faxPaper(g, now); qteRing(g, now); return; }
   // blueprint paper: deep blue, a fine grid, a pale border
   g.fillStyle = '#163a6b'; g.fillRect(0, 0, QS, QS);
   g.strokeStyle = 'rgba(190,220,255,0.12)'; g.lineWidth = 1;
@@ -656,8 +682,13 @@ function qteDraw(now) {
   for (const y of [QC - H, QC + H]) { g.beginPath(); g.moveTo(QC + Wh + 8, y); g.lineTo(QC + Wh + 20, y); g.stroke(); }
   g.fillStyle = 'rgba(230,242,255,0.75)'; g.font = '11px ui-monospace, monospace'; g.save(); g.translate(QC + Wh + 28, QC); g.rotate(Math.PI / 2); g.textAlign = 'center'; g.fillText('2.24 m', 0, 0); g.restore();
   g.textAlign = 'left'; g.fillText('COFFIN No. ' + (1 + ((Math.floor(qte.notes[0].t) % 97))), 14, 24); g.fillText(`boards ${qte.hits}/${TUNING.craftHits}`, 14, QS - 16);
-  // the line that has to be reached: the needed boards
-  { const y = QC + H - TUNING.craftHits * bh; g.strokeStyle = 'rgba(240,200,120,0.85)'; g.setLineDash([2, 4]); g.beginPath(); g.moveTo(QC - Wh - 10, y); g.lineTo(QC + Wh + 6, y); g.stroke(); g.setLineDash([]); }
+  qteRing(g, now);
+}
+function qteRing(g, now) {
+  const W = 46, Wh = 58, H = 106, N = qte.n, bh = (2 * H) / N;
+  if (!qte.fax) { // the line that has to be reached: the needed boards
+    const y = QC + H - TUNING.craftHits * bh; g.strokeStyle = 'rgba(240,200,120,0.85)'; g.setLineDash([2, 4]); g.beginPath(); g.moveTo(QC - Wh - 10, y); g.lineTo(QC + Wh + 6, y); g.stroke(); g.setLineDash([]);
+  }
   // the ring the nails must be hit on, with a key on each side
   g.strokeStyle = 'rgba(240,200,120,0.55)'; g.lineWidth = 2; g.beginPath(); g.arc(QC, QC, QR, 0, Math.PI * 2); g.stroke();
   LANE_DIR.forEach(([dx, dy], l) => {
@@ -681,9 +712,9 @@ function qteDraw(now) {
   }
   g.globalAlpha = 1;
   if (qte.sent) { // the verdict, stamped on the drawing
-    const okay = qte.hits >= TUNING.craftHits;
+    const okay = qte.hits >= qte.need;
     g.save(); g.translate(QC, QC + 6); g.rotate(-0.18); g.strokeStyle = okay ? '#a9e07a' : '#e2584a'; g.fillStyle = g.strokeStyle; g.lineWidth = 4;
-    g.strokeRect(-104, -26, 208, 52); g.font = 'bold 28px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(okay ? 'APPROVED' : 'BOTCHED', 0, 2); g.restore();
+    g.strokeRect(-104, -26, 208, 52); g.font = 'bold 28px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(okay ? (qte.fax ? 'RECEIVED' : 'APPROVED') : (qte.fax ? 'PAPER JAM' : 'BOTCHED'), 0, 2); g.restore();
   }
 }
 function qteFrame() {
@@ -694,7 +725,8 @@ function qteFrame() {
   if (!qte.sent && now > qte.end) {
     qte.sent = true;
     input.qv = qte.hits; input.qk = (input.qk || 0) + 1; // tell the host
-    el.querySelector('.score').innerHTML = qte.hits >= TUNING.craftHits ? '<b>Coffin built!</b> It goes onto the belt' : `<b>${qte.hits}</b> of ${TUNING.craftHits} boards: botched, try again`;
+    el.querySelector('.score').innerHTML = qte.fax ? (qte.hits >= qte.need ? '<b>Note printed!</b> It is on the desk' : `<b>${qte.hits}</b> of ${qte.need} lines: paper jam, try again`)
+      : qte.hits >= qte.need ? '<b>Coffin built!</b> It goes onto the belt' : `<b>${qte.hits}</b> of ${qte.need} boards: botched, try again`;
     setTimeout(stopQte, 1400);
   }
 }

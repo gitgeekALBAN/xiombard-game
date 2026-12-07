@@ -7,7 +7,9 @@ Read this before changing anything. It records the decisions the team has alread
 By day a closed hearse parks at the morgue's hatch (a plate by the hatch counts the bodies still aboard; they are not
 drawn). The morgue is a long office with work stations, and the laying-to-rest chain runs through them: take the body
 in at the hatch onto the intake table (E, only onto a clear table) → its **delivery note** comes with it: a physical
-card (`note` entity) with the name, the outfit, the charm for the blessing and the candles; pick it up to read it, carry
+card (`note` entity) with the name, the outfit, the charm for the blessing and the candles: it comes in on the **old fax**
+on the clerk's desk (`MORGUE.fax`; E there starts the same W A S D timing game over a curl of paper, every hit prints a
+line, 4 of 6 and the note slides out onto the desk, a miss a smudge, too few a paper jam: `faxQueue`, `openFax`/`finishFax`); pick it up to read it, carry
 it, put it anywhere → lay the body on the registry desk, E offers four names that look alike (`similarNames` in
 `rng.js`: 1-4 or a tap; hold F to write it again) and the one picked goes on a **toe tag** at the right foot (a sprite with
 the name as written, right or wrong: `toeTag` in `view.js`) → on the dressing table, E opens the

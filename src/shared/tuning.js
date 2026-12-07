@@ -63,6 +63,10 @@ export const TUNING = {
   craftNotes: 8,          // beats in one go at the workbench
   craftHits: 6,           // ... hit in time to finish a coffin
   craftBeat: 0.6,         // seconds between beats
+  // --- the fax in the office: every body's delivery note comes in on it (a timing game too) ---
+  faxNotes: 6,            // beats: one printed line each
+  faxHits: 4,             // ... hit in time to get a readable note
+  faxBeat: 0.55,
 
   // --- plots ---
   plotsStart: 10,         // marked at the start (2 rows of 5); more rows are marked when the morning needs them

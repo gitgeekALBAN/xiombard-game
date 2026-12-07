@@ -357,6 +357,30 @@ export function buildMorgue(scene, batch) {
     scene.add(portal, shutter, plate);
     return { k, portal, clerk, shutter, card: cd, open: 0, state: 0, mood: -1 };
   });
+  // The old fax on the clerk's desk, built crooked like everything else here: a tall leaning body with a slanted top, a
+  // handset on its cradle with a curly cord, a crank on the side, a paper roll behind and a sheet curling out of the
+  // front, and a little antenna that twists up into a spiral.
+  {
+    const F = Mg.fax, R2 = rng(4242), body = spec('#3a2f4a', { rim: 1.1 }), trim = spec('#b9a27a'), ivory = spec('#e9dcbc'), dark = spec('#17121f');
+    const fx = (x, y, z, rot, sc, mat, geo = G.box, o = 0.01) => w(geo, mat, M([F.x + x, F.y + y, F.z + z], rot, sc), o);
+    fx(0, 0.16, 0, [0, 0.12, -0.05], [0.46, 0.32, 0.36], body, G.box, 0.012); // the body, leaning
+    fx(0.02, 0.35, -0.02, [-0.35, 0.12, -0.05], [0.44, 0.06, 0.3], body, G.box, 0.012); // the slanted top
+    fx(0.05, 0.37, -0.03, [-0.35, 0.12, -0.05], [0.22, 0.02, 0.14], trim); // the keypad plate
+    for (let i = 0; i < 9; i++) fx(-0.03 + (i % 3) * 0.06, 0.39 - Math.floor(i / 3) * 0.02, 0.01 - Math.floor(i / 3) * 0.045, [-0.35, 0, 0], [0.035, 0.015, 0.03], ivory, G.box, 0); // keys
+    fx(-0.13, 0.42, 0.05, [-0.2, 0.12, 0.25], [0.32, 0.06, 0.07], dark, G.box, 0.01); // the handset on its cradle
+    for (const s of [-1, 1]) fx(-0.13 + s * 0.15, 0.43, 0.05, [0, 0, 0], 0.05, dark, G.sph, 0.008);
+    for (let i = 0; i < 7; i++) fx(-0.24 - i * 0.035, 0.36 - i * 0.04, 0.06 + Math.sin(i * 1.7) * 0.03, [0, 0, 0], 0.022, dark, G.sph, 0); // the curly cord
+    fx(0.25, 0.18, 0, [0, 0, Math.PI / 2], [0.04, 0.08, 0.04], trim, G.cyl6, 0.008); // the crank's axle
+    fx(0.3, 0.12, 0, [0, 0, 0.5], [0.025, 0.16, 0.025], trim, G.box, 0.008); // the crank
+    fx(0.34, 0.06, 0, [0, 0, 0], 0.035, dark, G.sph, 0.006); // its knob
+    fx(0, 0.28, 0.2, [0, 0, Math.PI / 2], [0.07, 0.42, 0.07], ivory, G.cyl6, 0.01); // the paper roll behind
+    fx(0, 0.1, -0.24, [0.5, 0.1, 0], [0.3, 0.01, 0.22], ivory, G.box, 0.006); // a sheet curling out of the front
+    fx(0, 0.0, -0.36, [1.2, 0.1, 0], [0.3, 0.01, 0.14], ivory, G.box, 0.006);
+    fx(0.18, 0.5, 0.12, [0, 0, -0.25], [0.012, 0.3, 0.012], trim, G.box, 0); // the antenna, then its spiral
+    for (let i = 0; i < 9; i++) { const a = i * 0.9, r = 0.06 - i * 0.005; fx(0.22 + Math.cos(a) * r, 0.66 + i * 0.012, 0.12 + Math.sin(a) * r, [0, 0, 0], 0.012, trim, G.sph, 0); }
+    fx(-0.2, 0.33, -0.17, [0, 0, 0], 0.02, spec('#e2584a', { rim: 2 }), G.sph, 0); // a red lamp
+    void R2;
+  }
   // The jobs board: a school chalkboard on the south wall beside the door, the day's jobs written in chalk (drawn into a
   // canvas at runtime, with a little jitter and smudge so it reads as chalk), in a wooden frame with a chalk tray.
   {
@@ -374,7 +398,7 @@ export function buildMorgue(scene, batch) {
     };
     chalk("TODAY'S JOBS", 330, 82, 64, '#f2e6a0');
     g.strokeStyle = 'rgba(242,230,160,0.7)'; g.lineWidth = 4; g.beginPath(); g.moveTo(320, 98); g.lineTo(720, 94); g.stroke();
-    [['1.', 'Take them in at the hatch'], ['2.', 'Register  ·  Dress  ·  Bless'], ['3.', 'Build a coffin (the workshop, south-west)'],
+    [['1.', 'Take them in · fax their note'], ['2.', 'Register  ·  Dress  ·  Bless'], ['3.', 'Build a coffin (the workshop, south-west)'],
       ['4.', 'Into the coffin  ·  lid  ·  nails'], ['5.', 'Dig  ·  Bury  ·  Light the candles']]
       .forEach(([n, t], i) => { chalk(n, 70, 170 + i * 76, 44, '#f6b8b8'); chalk(t, 130, 170 + i * 76, 44); });
     chalk('Guard the gates at night!', 540, 535, 34, '#bfe6ff');
