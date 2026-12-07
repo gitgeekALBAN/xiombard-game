@@ -33,8 +33,13 @@ const SHADOW_DAY = ['#07040d', '#1a0c22', '#2a1f3c'];
 
 const _q = new THREE.Quaternion(), _rgb = { r: 0, g: 0, b: 0 };
 
-// The toe tag written at the registry desk: a card on a string at the right foot with the name as it was written
-// (right or wrong). The text is drawn into a canvas at runtime.
+// The toe tag written at the registry desk: a card tied with a string to the right foot, with the name as it was
+// written (right or wrong). The text is drawn into a canvas at runtime. The card hangs from its eyelet just past the
+// tip of the foot and turns about the vertical toward the camera, so it reads from anywhere and never covers the toes
+// (updateToeTag, every frame).
+const TAG_W = 0.22, TAG_H = 0.11, EYE_X = (34 / 256) * TAG_W - TAG_W / 2; // the eyelet's place on the card
+const TAG_GEO = new THREE.PlaneGeometry(TAG_W, TAG_H).translate(-EYE_X, -TAG_H * 0.18, 0); // hung from the eyelet
+const STRING_MAT = new THREE.LineBasicMaterial({ color: '#3a2a30', fog: true });
 function toeTag(text, rig) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const g = c.getContext('2d');
@@ -46,13 +51,27 @@ function toeTag(text, rig) {
   g.font = 'bold 30px Georgia, serif'; g.fillText(a, 148, 40, 196);
   g.font = 'bold 40px Georgia, serif'; g.fillText(b.join(' '), 148, 88, 196);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  // a sprite: it always turns its face to whoever looks, so the name reads whichever way the body lies
-  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, fog: true }));
-  m.scale.set(0.26, 0.13, 1);
+  const card = new THREE.Mesh(TAG_GEO, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, alphaTest: 0.5, fog: true }));
+  card.name = 'toe-tag';
+  const string = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), STRING_MAT);
+  string.frustumCulled = false;
   const foot = rig.rest[CP.legR].y; // the leg part's center is halfway down the leg: the foot is as far below it
-  m.position.set(0.06, -foot + 0.02, 0.12);
-  m.name = 'toe-tag';
-  return m;
+  // where the string is tied (the tip of the foot) and the leg's own middle, both in the leg part's frame
+  return { card, string, tie: new THREE.Vector3(0, -foot + 0.04, 0.03) };
+}
+const _ta = new THREE.Vector3(), _tb = new THREE.Vector3();
+function updateToeTag(t, leg, belly, camera) {
+  const tie = leg.localToWorld(_ta.copy(t.tie));
+  // outward from the belly through the foot, kept level: away from the body, whichever way the legs lie
+  const out = _tb.copy(tie).sub(belly.position); out.y = 0;
+  if (out.lengthSq() < 1e-6) out.set(1, 0, 0);
+  out.normalize();
+  const c = t.card.position.copy(tie).addScaledVector(out, 0.16);
+  c.y += 0.06; // the eyelet a little above the foot, the card clear of whatever the body lies on
+  t.card.rotation.set(0, Math.atan2(camera.position.x - c.x, camera.position.z - c.z), 0);
+  const a = t.string.geometry.attributes.position;
+  a.setXYZ(0, tie.x, tie.y, tie.z); a.setXYZ(1, c.x, c.y, c.z);
+  a.needsUpdate = true;
 }
 
 export class View {
@@ -220,7 +239,8 @@ export class View {
         const groups = crew ? crew.groups : d.kind === 'coffin' ? buildCoffin(d.seed, d.lid) : d.kind === 'note' ? buildNote(d) : d.kind === 'item' ? buildOddity(d.look) : buildTruck();
         const root = new THREE.Group();
         for (const g of groups) root.add(g);
-        if (d.kind === 'corpse' && d.tagText) groups[CP.legR].add(toeTag(d.tagText, crew.rig));
+        const tag = d.kind === 'corpse' && d.tagText ? toeTag(d.tagText, crew.rig) : null;
+        if (tag) root.add(tag.card, tag.string);
         if (crew) root.add(crew.mesh);
         let shadow = null;
         if (d.kind !== 'truck' && d.kind !== 'note') {
@@ -232,7 +252,7 @@ export class View {
         const billboards = [];
         root.traverse((o) => { if (o.userData.billboard) billboards.push(o); });
         this.billboards.push(...billboards);
-        e = { ...d, root, groups, crew, shadow, billboards, lookKey, fresh: !keep, tpos: groups.map(() => new THREE.Vector3()), tq: groups.map(() => new THREE.Quaternion()) };
+        e = { ...d, root, groups, crew, shadow, billboards, lookKey, tag, fresh: !keep, tpos: groups.map(() => new THREE.Vector3()), tq: groups.map(() => new THREE.Quaternion()) };
         if (keep) keep.forEach(([p, q], i) => { if (groups[i]) { groups[i].position.copy(p); groups[i].quaternion.copy(q); e.tpos[i].copy(p); e.tq[i].copy(q); } });
         this.ents.set(d.id, e);
       }
@@ -334,6 +354,7 @@ export class View {
         const own = e === me && fp && !this.debugCam;
         e.crew.mesh.visible = !own;
         e.crew.update(false);
+        if (e.tag) updateToeTag(e.tag, e.groups[CP.legR], e.groups[CP.body], this.camera);
         // the chapel's charm stack stands upright in the mitten whatever the arm does, discs facing where the digger faces
         // (the arm's frame turns with every pose, the body's does not)
         const ch = e.kind === 'digger' && e.groups[CP.armR].userData.charm;
