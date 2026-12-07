@@ -89,6 +89,8 @@ if (LIGHTING_C) {
   RIG.kick[2] = [0.07, 0.045, 0.14];
   RIG.indoor[2] = [0.17, 0.10, 0.22];
 }
+// gloom at night: the moon and the sky dimmer, the lamps as they were (the yard reads as dark broken by warm pools)
+for (const k of ['key', 'spill', 'sky', 'bounce', 'kick']) RIG[k][0] = RIG[k][0].map((v) => v * (1 - 0.4 * GLOOM));
 const g3 = (b) => `day3(vec3(${b[0].join(', ')}), vec3(${b[1].join(', ')}), vec3(${b[2].join(', ')}))`;
 const KEY = { dir: new THREE.Vector3(), lit: new THREE.Color(), shade: new THREE.Color() };
 const _s = new THREE.Vector3();

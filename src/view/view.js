@@ -29,8 +29,10 @@ const FOG_DENSITY = 0.0145;
 // Day/night keys [night, dusk, day] for setDay; the night entries are the look above. By day only a light blue
 // haze far away (the lighting concept: a clear golden afternoon under a turquoise sky).
 // gloom (toon.js): a greyer mauve haze by day and a thicker one at every hour
-const FOG_DAY = [FOG_COLOR, '#8a4e66', LIGHTING_C ? (GLOOM > 0.5 ? '#86707f' : '#bf8795') : '#cbe4ea'];
-const FOG_DENSITY_DAY = [0.0125 + 0.003 * GLOOM, 0.0115 + 0.003 * GLOOM, (LIGHTING_C ? 0.0032 : 0.0026) + 0.0075 * GLOOM];
+// and at night a thick, dark fog over the yard: what is far fades away; the backdrop fades out completely but for the
+// chapel on its hill, and the sky, the stars and the moon stand over it (backdrop.js: the fog caps)
+const FOG_DAY = [GLOOM > 0.5 ? '#30354f' : FOG_COLOR, '#8a4e66', LIGHTING_C ? (GLOOM > 0.5 ? '#86707f' : '#bf8795') : '#cbe4ea'];
+const FOG_DENSITY_DAY = [0.0125 + 0.024 * GLOOM, 0.0115 + 0.008 * GLOOM, (LIGHTING_C ? 0.0032 : 0.0026) + 0.0075 * GLOOM];
 const SHADOW_DAY = ['#07040d', '#1a0c22', '#2a1f3c'];
 
 const _q = new THREE.Quaternion(), _rgb = { r: 0, g: 0, b: 0 };

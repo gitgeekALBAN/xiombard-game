@@ -20,6 +20,7 @@ const I = new THREE.Matrix4();
 
 // batch: the yard's static Batch. Returns { roof, setDay(k) }.
 export function buildMorgue(scene, batch) {
+  let boardMat = null; // the jobs board's chalk, dimmed at night
   const Mg = MORGUE, R = rng(4711), w = batch.sub(I);
   const plaster = spec('#6a5a72', { pat: P.planks, p1: 0.3, rim: 0.8 }), floor = spec(PAL.woodLight, { pat: P.planks, p1: 0.35 });
   const cx = (Mg.x0 + Mg.x1) / 2, cz = (Mg.z0 + Mg.z1) / 2, wd = Mg.x1 - Mg.x0, dp = Mg.z1 - Mg.z0;
@@ -320,6 +321,40 @@ export function buildMorgue(scene, batch) {
     scene.add(portal, shutter, plate);
     return { k, portal, clerk, shutter, card: cd, open: 0, state: 0, mood: -1 };
   });
+  // The jobs board: a school chalkboard on the south wall beside the door, the day's jobs written in chalk (drawn into a
+  // canvas at runtime, with a little jitter and smudge so it reads as chalk), in a wooden frame with a chalk tray.
+  {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 560;
+    const g = c.getContext('2d'), R2 = rng(808);
+    g.fillStyle = '#23402f'; g.fillRect(0, 0, 1024, 560);
+    for (let i = 0; i < 40; i++) { // old wiped-off chalk
+      g.fillStyle = `rgba(230,235,220,${0.03 + R2() * 0.04})`;
+      g.beginPath(); g.ellipse(R2() * 1024, R2() * 560, 60 + R2() * 160, 18 + R2() * 40, R2() * 3, 0, Math.PI * 2); g.fill();
+    }
+    const chalk = (text, x, y, size, col = '#eeeee4') => {
+      g.font = `${size}px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive`;
+      for (let k = 0; k < 3; k++) { g.fillStyle = col; g.globalAlpha = 0.45; g.fillText(text, x + (R2() - 0.5) * 2.5, y + (R2() - 0.5) * 2.5); }
+      g.globalAlpha = 1;
+    };
+    chalk("TODAY'S JOBS", 330, 82, 64, '#f2e6a0');
+    g.strokeStyle = 'rgba(242,230,160,0.7)'; g.lineWidth = 4; g.beginPath(); g.moveTo(320, 98); g.lineTo(720, 94); g.stroke();
+    [['1.', 'Take them in at the hatch'], ['2.', 'Register  ·  Dress  ·  Bless'], ['3.', 'Build a coffin (workbench by the shed)'],
+      ['4.', 'Into the coffin  ·  lid  ·  nails'], ['5.', 'Dig  ·  Bury  ·  Light the candles']]
+      .forEach(([n, t], i) => { chalk(n, 70, 170 + i * 76, 44, '#f6b8b8'); chalk(t, 130, 170 + i * 76, 44); });
+    chalk('Guard the gates at night!', 540, 535, 34, '#bfe6ff');
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const bx = 1.9, by = 1.62, bz = Mg.z0 + Mg.t + 0.025, bw = 2.3, bh = bw * 560 / 1024;
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), new THREE.MeshBasicMaterial({ map: tex, fog: true }));
+    board.position.set(bx, by, bz);
+    board.name = 'jobs-board';
+    scene.add(board);
+    boardMat = board.material;
+    // the frame and the chalk tray (static, in the yard's batch)
+    for (const [x, y, sx, sy] of [[bx, by + bh / 2 + 0.04, bw + 0.16, 0.08], [bx, by - bh / 2 - 0.04, bw + 0.16, 0.08], [bx - bw / 2 - 0.04, by, 0.08, bh], [bx + bw / 2 + 0.04, by, 0.08, bh]])
+      w(G.box, MAT.board, M([x, y, bz - 0.005], [0, 0, 0], [sx, sy, 0.05]), 0.01);
+    w(G.box, MAT.boardDark, M([bx, by - bh / 2 - 0.1, bz + 0.05], [0, 0, 0], [bw * 0.9, 0.04, 0.1]), 0.008);
+    w(G.box, spec('#f2f0e6'), M([bx + 0.5, by - bh / 2 - 0.065, bz + 0.05], [0, 0.4, 0], [0.09, 0.025, 0.025]), 0); // a stick of chalk
+  }
   // the button's cap: pushed in and gone dark red while today's deliveries are off
   const capOn = toon('#7a1e1a', { mottle: 0.3 }), capOff = toon('#e0402e', { mottle: 0.3, rim: 1.3 });
   const cap = part(new THREE.CylinderGeometry(0.17, 0.2, 0.12, 20).rotateX(Math.PI / 2), capOff, { outline: 0.012 });
@@ -342,6 +377,7 @@ export function buildMorgue(scene, batch) {
       glow.mesh.visible = lampsOn(k) > 0;
       if (LIGHTING_C) for (let i = 0; i < glow.count; i++) glow.set(i, day3(0.75, 0.75, 0.40, k), day3(1, 1, 0.65, k));
       textMat.color.setScalar(0.5 + 0.5 * k); // the paper is not a lamp: dimmer at night
+      if (boardMat) boardMat.color.setScalar(0.42 + 0.48 * k); // the board too (chalk catches the lamplight)
       countMat.color.copy(textMat.color);
     },
     // n bodies in the hearse; parked: it is waiting at the hatch (away and empty shows a dash)

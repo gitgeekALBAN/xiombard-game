@@ -9,7 +9,7 @@ export const TRUCK_STOP_X = 4.6; // the coach's rear lines up with the loading h
 export const TRUCK_START_X = 60;
 export const PILE = { x: -5.4, z: 6.82 }; // fresh coffins: the morgue's stock table (MORGUE.stock)
 export const SPAWN = { x: 0.8, z: 9.4 }; // inside the morgue
-export const CARPENTER = { x: -15.4, z: 7.4 }; // the carpenter's corner by the shed (decor)
+export const CARPENTER = { x: -15.4, z: 7.4 }; // the carpenter's corner by the shed: the workbench where coffins are built
 
 export const PLOT_HALF = { x: 0.65, z: 1.3 };
 export const PLOT_MAX_DEPTH = 1.25;

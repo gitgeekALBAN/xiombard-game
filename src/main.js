@@ -9,6 +9,7 @@ import { drawCharm } from './view/models/charms.js';
 import { createBots } from './sim/bots.js';
 import { warmUp } from './view/warmup.js';
 import { setSkyArc } from './shaders/toon.js';
+import { TUNING } from './shared/tuning.js';
 
 const $ = (id) => document.getElementById(id);
 // which build is this? Shown at the bottom edge, on the menu and in the game (see build-info.js); the middle of the
@@ -103,6 +104,7 @@ addEventListener('keydown', (e) => {
   // Esc: the menu. With the mouse locked the browser takes that Esc to free the pointer, and the menu opens from
   // pointerlockchange below; otherwise it toggles here. Closing it with Esc locks the mouse again.
   if (e.code === 'Escape') { if (ui.open) { ui.close(); lockPointer(); } else ui.show(); return; }
+  if (qte && qteKey(e.code)) return; // the workbench's timing game has the keys while it runs
   if (e.code === 'KeyN') { notePinned = !notePinned; lastCard = ''; }
   keys.add(e.code);
   if (choosing && choiceN && (e.code === 'KeyE' || e.code === 'Enter')) { pickOutfit(choiceSel); return; } // take the highlighted one
@@ -165,6 +167,7 @@ function readInput(dt) {
   input.dig = k('KeyF') || touch.dig;
   input.lmb = lmbHeld && document.pointerLockElement === canvas;
   input.yaw = look.yaw;
+  if (qte) { input.mx = 0; input.mz = 0; input.run = false; input.jump = false; input.dig = false; } // at the workbench: hands on the hammer
   return input;
 }
 
@@ -399,6 +402,7 @@ function applyState(st) {
   renderWardrobe(st.players.find((p) => p.id === myId));
   renderCharms(st.players.find((p) => p.id === myId));
   renderCandles(st.players.find((p) => p.id === myId));
+  { const me = st.players.find((p) => p.id === myId); if (me && me.qte && !qte) startQte(); else if (me && !me.qte && qte && !qte.sent) stopQte(); }
   { const me = st.players.find((p) => p.id === myId), inf = !!(me && me.inf); document.body.classList.toggle('infected', inf); } // only my own bite shows (the task list says it too)
   document.body.classList.toggle('choosing', choosing || myCharm >= 0 || !!myCandles); // a choice is open: the hint line steps aside
   if (st.phase) {
@@ -545,7 +549,72 @@ function measure(now, dt) {
   perf.n = 0; perf.t0 = now; perf.worst = 0;
 }
 
+// ---------- the workbench: a timing game (QTE) ----------
+// The host says my workbench is open (me.qte); the game itself runs here, where the keys are, so its timing is exact.
+// Nails fall down four lanes (1/Q, 2/W, 3/E, 4/R), one on every beat; hit the lane's key as a nail crosses the line.
+// Enough in time (TUNING.craftHits of craftNotes) and the coffin is built: the count goes to the host (input qk/qv).
+const LANE_KEYS = [['Digit1', 'Numpad1', 'KeyQ'], ['Digit2', 'Numpad2', 'KeyW'], ['Digit3', 'Numpad3', 'KeyE'], ['Digit4', 'Numpad4', 'KeyR']];
+const QTE_TRAVEL = 1.4, QTE_WINDOW = 0.2, QTE_GOOD = 0.09; // seconds: a nail's fall, the window to hit it, a perfect hit
+let qte = null;
+window.__qte = () => qte; // scripted tests
+function startQte() {
+  const t0 = performance.now() / 1000 + 1.2, notes = [];
+  let last = -1;
+  for (let i = 0; i < TUNING.craftNotes; i++) { let lane = Math.floor(Math.random() * 4); if (lane === last) lane = (lane + 1 + Math.floor(Math.random() * 3)) % 4; last = lane; notes.push({ lane, t: t0 + i * TUNING.craftBeat, state: 0, el: null }); }
+  qte = { notes, hits: 0, sent: false, end: notes[notes.length - 1].t + QTE_WINDOW + 0.2 };
+  const el = $('qte');
+  el.innerHTML = '<h3>BUILD A COFFIN <small>hit the key as each nail reaches the line</small></h3><div class="lanes">'
+    + LANE_KEYS.map((k, i) => `<div class="lane" data-l="${i}"><div class="hit"><kbd>${i + 1}</kbd><kbd>${'QWER'[i]}</kbd></div></div>`).join('')
+    + `</div><div class="score"><b>0</b> / ${TUNING.craftNotes} · need ${TUNING.craftHits}</div><small>${touch.active ? 'tap a lane in time · THROW to stop' : 'X to stop'}</small>`;
+  for (const n of notes) { n.el = document.createElement('i'); n.el.className = 'nail'; el.querySelector(`.lane[data-l="${n.lane}"]`).appendChild(n.el); }
+  el.querySelectorAll('.lane').forEach((l) => l.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); qteHit(+l.dataset.l); }));
+  el.classList.add('show');
+}
+function stopQte() { qte = null; $('qte').classList.remove('show'); $('qte').innerHTML = ''; }
+function qteKey(code) {
+  if (code === 'KeyX' || code === 'Backspace') { input.th++; stopQte(); return true; } // stop (the host closes the bench)
+  const lane = LANE_KEYS.findIndex((ks) => ks.includes(code));
+  if (lane < 0) return false;
+  qteHit(lane);
+  return true;
+}
+function qteHit(lane) {
+  if (!qte || qte.sent) return;
+  const now = performance.now() / 1000;
+  let best = null;
+  for (const n of qte.notes) if (n.state === 0 && Math.abs(n.t - now) < QTE_WINDOW && (!best || Math.abs(n.t - now) < Math.abs(best.t - now))) best = n;
+  const laneEl = $('qte').querySelector(`.lane[data-l="${lane}"]`);
+  if (best && best.lane === lane) {
+    best.state = 1; qte.hits++;
+    best.el.className = 'nail ' + (Math.abs(best.t - now) < QTE_GOOD ? 'great' : 'good');
+    sfx('bonk');
+    laneEl.classList.remove('flash'); void laneEl.offsetWidth; laneEl.classList.add('flash');
+  } else {
+    if (best) { best.state = 2; best.el.className = 'nail miss'; }
+    sfx('thud');
+    laneEl.classList.remove('wrong'); void laneEl.offsetWidth; laneEl.classList.add('wrong');
+  }
+  $('qte').querySelector('.score b').textContent = qte.hits;
+}
+function qteFrame() {
+  if (!qte) return;
+  const now = performance.now() / 1000, el = $('qte');
+  for (const n of qte.notes) {
+    const k = 1 - (n.t - now) / QTE_TRAVEL; // 0 at the top of the lane .. 1 on the line
+    n.el.style.top = `${(Math.min(1.15, k) * 82).toFixed(1)}%`;
+    n.el.style.opacity = k < 0 ? 0 : n.state === 1 ? Math.max(0, 1 - (now - n.t) * 4) : 1;
+    if (n.state === 0 && now - n.t > QTE_WINDOW) { n.state = 2; n.el.className = 'nail miss'; }
+  }
+  if (!qte.sent && now > qte.end) {
+    qte.sent = true;
+    input.qv = qte.hits; input.qk = (input.qk || 0) + 1; // tell the host
+    el.querySelector('.score').innerHTML = qte.hits >= TUNING.craftHits ? '<b>Coffin built!</b>' : `<b>${qte.hits}</b> / ${TUNING.craftNotes}: botched`;
+    setTimeout(stopQte, 1100);
+  }
+}
+
 function frame(now) {
+  qteFrame();
   const raw = (now - last) / 1000;
   const dt = Math.min(0.05, raw);
   last = now;

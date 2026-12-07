@@ -77,7 +77,7 @@ void main() {
 const finalFrag = /* glsl */ `
 uniform sampler2D tScene; uniform sampler2D tBloom;
 uniform float uBloom; uniform float uGrain; uniform float uTime; uniform float uAspect; uniform float uFlat;
-uniform float uLift; uniform vec3 uVigCol; uniform float uVig; uniform float uSat; uniform float uFg; uniform float uGloom;
+uniform float uLift; uniform vec3 uVigCol; uniform float uVig; uniform float uSat; uniform float uFg; uniform float uGloom; uniform float uDark;
 varying vec2 vUv;
 ${luma}
 vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
@@ -99,6 +99,7 @@ void main() {
   // gloom: darker and cooler, the brights held down, more of the plum vignette
   g = mix(g, g * vec3(0.84, 0.85, 0.95), uGloom * 0.8);
   g *= 1.0 - 0.12 * uGloom * smoothstep(0.35, 1.0, l);
+  g *= 1.0 - uDark * (1.0 - 0.6 * smoothstep(0.55, 1.0, l)); // keeps the brightest lamps and the moon bright
   // vignette toward deep plum, a touch stronger at the bottom so the HUD reads
   vec2 v = (vUv - 0.5) * vec2(uAspect, 1.0);
   float vig = smoothstep(0.35, 1.05, length(v * vec2(0.82, 1.0) + vec2(0.0, 0.04)));
@@ -128,7 +129,7 @@ export class Post {
     this.final = mat(finalFrag, {
       tScene: { value: null }, tBloom: { value: null }, uBloom: { value: this.strength }, uGrain: { value: 0 },
       uTime: { value: 0 }, uAspect: { value: 1 }, uFlat: { value: 0 },
-      uLift: { value: 1 }, uVigCol: { value: new THREE.Vector3(0.32, 0.26, 0.42) }, uVig: { value: 0.75 }, uSat: { value: 1.18 }, uFg: { value: 0 }, uGloom: { value: 0 },
+      uLift: { value: 1 }, uVigCol: { value: new THREE.Vector3(0.32, 0.26, 0.42) }, uVig: { value: 0.75 }, uSat: { value: 1.18 }, uFg: { value: 0 }, uGloom: { value: 0 }, uDark: { value: 0 },
     });
     this.sceneRT = null;
     this.down_ = [];
@@ -148,7 +149,8 @@ export class Post {
     f.uVig.value = day3(0.85, 0.7, LIGHTING_C ? 0.26 : 0.5, k);
     f.uFg.value = day3(0.25, 0.3, LIGHTING_C ? 0 : 0.42, k);
     f.uSat.value = day3(1.0, 1.1, LIGHTING_C ? 1.08 : 1.14, k) - 0.3 * GLOOM * day3(0.6, 0.8, 1, k);
-    f.uGloom.value = GLOOM * day3(0.7, 0.85, 1, k);
+    f.uGloom.value = GLOOM * day3(1, 0.9, 1, k);
+    f.uDark.value = GLOOM * day3(0.25, 0.1, 0, k); // nights darker still, all over
     f.uGrain.value = this.quality === 'high' ? (LIGHTING_C ? day3(0.035, 0.035, 0.012, k) : 0.035) : 0;
   }
 

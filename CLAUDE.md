@@ -13,7 +13,11 @@ it, put it anywhere → lay the body on the registry desk, E offers four names t
 the name as written, right or wrong: `toeTag` in `view.js`) → on the dressing table, E opens the
 outfit choice (keys 1-5 or tap; hold F to change later) → on the **chapel** bier (south-west corner), E takes the charms,
 the wheel / keys 1-4 / a tap pick one, E hums the blessing for 3 s (`RITES`: four made-up charms — never real religious
-symbols) → lay it in the coffin from the stockroom on the stock table (along the south wall by the door) → close the
+symbols) → lay it in a coffin on the stock table (coffins are built at the **workbench** in the carpenter's corner by the
+shed: E opens a timing game, nails fall down four lanes, hit 1-4 or Q W E R as each reaches the line, 6 of 8 in time
+builds one; it goes into the stockroom (`coffinStock`, shown in the task list) and comes out on the stock table when
+it is clear; the run starts with 2 in stock and 1 on the table: `openBench`/`finishBench` in the sim, `startQte` in
+`main.js`, numbers in `TUNING`) (along the south wall by the door) → close the
 lid (F) → optionally nail it shut (F, 4 nails, a hammer blow per nail; the digger holds a hammer instead of the shovel
 while nailing or repairing) → carry it out the south door to a dug grave → fill it → E
 at the headstone: **candles** (step by step: the color, then how many, each by wheel and E; `CANDLES`).
@@ -122,7 +126,9 @@ material must call `shareLight(m)`). The ground, plants, backdrop, sky, ink hull
 cast; characters cast through their own skinned depth material (`userData.depthMat`) and are lit by the same rig
 (`uRig` in `chars/material.js`). **Gloom** (decided 2026-12-07, after a playtest): one knob, `GLOOM` in `toon.js` (1 = on,
 `?gloom=0` shows the old look): an overcast mauve day sky, a weaker sun, a greyer and thicker haze, and a darker, cooler,
-less saturated grade with more vignette (`uGloom` in `post.js`). The sun and the moon cross the sky through their half of the day (`setSkyArc` in
+less saturated grade with more vignette (`uGloom` in `post.js`). At night a dimmer moon and sky, a darker grade (`uDark`)
+and a thick dark fog over the yard; the backdrop drowns in it but for the chapel on its hill and its lights (the fog caps
+in `backdrop.js`), and the sky, the stars and the moon stand over it. The sun and the moon cross the sky through their half of the day (`setSkyArc` in
 `toon.js`, decided 2026-12-04): at the middle they stand where the guide puts them (`SUN_AZ`, `MOON_DIR`), lower and
 swung to the side before and after; the key light and the shadows follow. Inspired by the mood only — never copy
 characters or designs from existing films/games.
@@ -155,6 +161,8 @@ Live: https://gitgeekalban.github.io/xiombard-game/
   own drawn over the world with the depth cleared (`post.render`'s overlay), so it never sinks into a wall or a gate;
   a held note is pinned in front of the eye there (the physics one is hidden: on its spring it judders against the
   smoothed camera and smears).
+- The jobs board: a green school chalkboard on the morgue's south wall beside the door, the day's jobs in chalk
+  (drawn into a canvas in `view/morgue.js`).
 - `src/view/shafts.js` — light shafts in the hall: additive beams from the panes, the door and the hatch (sun by day, moon by night).
 - `src/view/morgue.js` — the morgue (walls, stations, the stockroom door and the office furniture go into the yard's static batch, the roof is its own mesh so it can hide for a third-person camera indoors, all signs are one canvas; the layout itself is `MORGUE` in `shared/layout.js`) and what the night does to the yard: bear traps (three instanced meshes) and fence sections that lean and fall.
 - `src/view/gates.js` — the two road gates: plank leaves that swing open by day and shut at night, one painted mesh per look (intact, cracked, skewed; broken ones lie in the road) and a fresh board per repair.
