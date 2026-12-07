@@ -32,6 +32,7 @@ export function buildCrew(rig, opts = {}) {
     // the hammer takes the shovel's place while they nail a lid or repair a gate
     const hammer = buildHammer();
     hammer.position.copy(shovel.position); hammer.quaternion.copy(shovel.quaternion);
+    hammer.scale.setScalar(1.6); // cartoon size, so it reads from across the yard
     hammer.visible = false;
     groups[CP.armR].add(hammer);
     groups[CP.armR].userData.hammer = hammer;
