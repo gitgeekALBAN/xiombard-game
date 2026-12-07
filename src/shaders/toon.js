@@ -16,6 +16,10 @@ export const LIGHTING_C = typeof location === 'undefined' || new URLSearchParams
 // the morgue's front and everything in the yard is lit three-quarter and shadows fall away to the left.
 export const SUN_AZ = new THREE.Vector3(...(LIGHTING_C ? [-0.9, 0, -0.44] : [0.72, 0, -0.69])).normalize();
 export const LANTERN_Y = 2.35; // height of the lantern flame above the ground
+// How gloomy the yard is (decided 2026-12-07 after a playtest: "make the surroundings gloomier"). 1 = the gloomy look:
+// an overcast mauve day, a weaker sun, grey haze and a darker, cooler grade; 0 = the look of the lighting guide as it
+// was. ?gloom=0..1 overrides it, to compare.
+export const GLOOM = (() => { const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('gloom'); return q === null ? 1 : Math.max(0, Math.min(1, +q || 0)); })();
 export const INK = '#120d1a'; // outline color
 export const DAY = { value: 0 };
 // The sun's shadow map (view/sun.js fills it every frame by day): every material that uses lightingGLSL shares
@@ -78,7 +82,7 @@ export const RIG = {
 };
 if (LIGHTING_C) {
   // A strong grazing amber key against a dim violet environment.
-  RIG.key[2] = [2.65, 1.12, 0.38];
+  RIG.key[2] = [2.65 - 0.6 * GLOOM, 1.12 - 0.12 * GLOOM, 0.38 + 0.06 * GLOOM]; // gloom: a weaker, less orange sun
   RIG.spill[2] = [0.24, 0.075, 0.05];
   RIG.sky[2] = [0.14, 0.13, 0.29];
   RIG.bounce[2] = [0.10, 0.07, 0.15];

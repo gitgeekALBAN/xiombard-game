@@ -20,7 +20,7 @@ import { sfx } from '../audio.js';
 import { isTouchDevice } from '../touch.js';
 import { Post } from './post.js';
 import { Sun } from './sun.js';
-import { DAY, SUN, day3, dayColor, LIGHTING_C } from '../shaders/toon.js';
+import { DAY, SUN, day3, dayColor, LIGHTING_C, GLOOM } from '../shaders/toon.js';
 
 // Fog and sky horizon share this color (sRGB): a dark saturated violet, so distance reads as depth, not milk.
 // FogExp2 at 0.0145 gives about 16% fog at 30 m, 50% at 57 m and 95% at 120 m.
@@ -28,7 +28,9 @@ const FOG_COLOR = '#353d70'; // lighter than the moonlit ground far away: distan
 const FOG_DENSITY = 0.0145;
 // Day/night keys [night, dusk, day] for setDay; the night entries are the look above. By day only a light blue
 // haze far away (the lighting concept: a clear golden afternoon under a turquoise sky).
-const FOG_DAY = [FOG_COLOR, '#8a4e66', LIGHTING_C ? '#bf8795' : '#cbe4ea'], FOG_DENSITY_DAY = [0.0125, 0.0115, LIGHTING_C ? 0.0032 : 0.0026];
+// gloom (toon.js): a greyer mauve haze by day and a thicker one at every hour
+const FOG_DAY = [FOG_COLOR, '#8a4e66', LIGHTING_C ? (GLOOM > 0.5 ? '#86707f' : '#bf8795') : '#cbe4ea'];
+const FOG_DENSITY_DAY = [0.0125 + 0.003 * GLOOM, 0.0115 + 0.003 * GLOOM, (LIGHTING_C ? 0.0032 : 0.0026) + 0.0075 * GLOOM];
 const SHADOW_DAY = ['#07040d', '#1a0c22', '#2a1f3c'];
 
 const _q = new THREE.Quaternion(), _rgb = { r: 0, g: 0, b: 0 };

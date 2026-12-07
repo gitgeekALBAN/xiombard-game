@@ -89,6 +89,10 @@ the run can be lost. Every number is in `src/shared/tuning.js` (`TUNING`): chang
 - **Co-op:** two on a coffin walk at running speed x 0.9 with no stamina; digging, filling and gate repairs go x2 with
   two diggers and x2.5 with three or more (one shared job, one bar over the grave: `TUNING.crewWork`). The left mouse
   button digs too while you stand at a plot to dig or fill (`digZone`; it swings when a zombie is in reach).
+A dressed body wears the outfit on its body too, not just the hat, scarf, mittens, legs and boots: `suit` in
+`corpses.js` paints a garment over the body (`uSuit` in `chars/material.js`): the tuxedo a black jacket with a white
+shirt front and a red bow tie, the sailor suit a navy square collar with a white stripe, the clown a polka-dot smock
+with a ruff and pompom buttons, the gown purple folds with a lace neckline and a sash, the pajamas stripes and buttons.
 The costumes on the dressing room rail are real garments on wooden hangers (tux with tails, sailor suit, clown smock with
 pompoms and a party hat, a long purple gown, striped pajamas with a nightcap), built in `view/morgue.js`.
 Each missed item (no tag, wrong outfit, wrong or no blessing, not nailed, wrong or no candles) adds 1 `unrest` to the
@@ -116,7 +120,9 @@ shows one part alone on grey. The key casts real shadows day and night: `view/su
 (2048², ±34 m around the camera's focus, texel-snapped) and every painted material reads it (`sunShadow`; a new lit
 material must call `shareLight(m)`). The ground, plants, backdrop, sky, ink hulls and anything transparent do not
 cast; characters cast through their own skinned depth material (`userData.depthMat`) and are lit by the same rig
-(`uRig` in `chars/material.js`). The sun and the moon cross the sky through their half of the day (`setSkyArc` in
+(`uRig` in `chars/material.js`). **Gloom** (decided 2026-12-07, after a playtest): one knob, `GLOOM` in `toon.js` (1 = on,
+`?gloom=0` shows the old look): an overcast mauve day sky, a weaker sun, a greyer and thicker haze, and a darker, cooler,
+less saturated grade with more vignette (`uGloom` in `post.js`). The sun and the moon cross the sky through their half of the day (`setSkyArc` in
 `toon.js`, decided 2026-12-04): at the middle they stand where the guide puts them (`SUN_AZ`, `MOON_DIR`), lower and
 swung to the side before and after; the key light and the shadows follow. Inspired by the mood only — never copy
 characters or designs from existing films/games.
