@@ -9,7 +9,7 @@ import { COFFIN } from '../shared/layout.js';
 // pleated lining, bevels, carved motifs, inscriptions, cracks, moss, windows, the grille, spokes, hubcaps,
 // curls) is painted here from a per-vertex paint space, so one object is one draw call plus its ink hull.
 // Per vertex: color (base color, linear), aK = (paint id, three params), aQ = four more params,
-// aP / aPN = position (meters) and normal in the paint space of the part, aRig = which moving part it rides on (truck only: 1-4 wheels, 5-6 rear doors, 7 the side door at the hatch).
+// aP / aPN = position (meters) and normal in the paint space of the part, aRig = which moving part it rides on (truck only: 1-4 wheels, 5-6 rear doors, 7 the side door at the hatch, which slides).
 // Lighting is the shared toon lighting (lightingGLSL) with the shared day/night uniform, like toon().
 
 export const PAINT = {
@@ -43,7 +43,8 @@ void main() {
   vec3 pos = position, nor = normal;
   #ifdef RIG
   int r = int(aRig + 0.5);
-  if (r > 0) { mat3 R = r == 7 ? rotY(uSide) : r >= 5 ? rotY((r == 5 ? 1.3 : -1.3) * uGate) : rotZ(uSpin); pos = uPivot[r] + R * (pos - uPivot[r]); nor = R * nor; }
+  if (r == 7) pos.x += uSide; // the side door slides along the coach (meters)
+  else if (r > 0) { mat3 R = r >= 5 ? rotY((r == 5 ? 1.3 : -1.3) * uGate) : rotZ(uSpin); pos = uPivot[r] + R * (pos - uPivot[r]); nor = R * nor; }
   #endif
   vec4 w = modelMatrix * vec4(pos, 1.0); vW = w.xyz;
   vN = normalize(mat3(modelMatrix) * nor);
@@ -651,7 +652,8 @@ mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 
 void main() {
   vec3 pos = position, nor = normal;
   int r = int(aRig + 0.5);
-  if (r > 0) { mat3 R = r == 7 ? rotY(uSide) : r >= 5 ? rotY((r == 5 ? 1.3 : -1.3) * uGate) : rotZ(uSpin); pos = uPivot[r] + R * (pos - uPivot[r]); nor = R * nor; }
+  if (r == 7) pos.x += uSide; // the side door slides along the coach (meters)
+  else if (r > 0) { mat3 R = r >= 5 ? rotY((r == 5 ? 1.3 : -1.3) * uGate) : rotZ(uSpin); pos = uPivot[r] + R * (pos - uPivot[r]); nor = R * nor; }
   mat4 mv = modelViewMatrix;
   vec3 s2 = vec3(dot(mv[0].xyz, mv[0].xyz), dot(mv[1].xyz, mv[1].xyz), dot(mv[2].xyz, mv[2].xyz));
   vec3 n = normalize(mat3(mv) * (nor / s2));

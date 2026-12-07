@@ -4,8 +4,8 @@
 //
 // The Esc menu is a small panel at the right edge, not a full screen: the game stays visible and keeps running behind
 // it. Its rows appear one after another in quick steps (no sliding or popping). Esc closes it again at once, and the
-// settings apply as they change, so there is nothing to confirm. Playing alone, the game eases to a halt while the
-// menu is open (no darkening); with friends in the room it cannot pause, so it says so.
+// settings apply as they change, so there is nothing to confirm. The game eases to a halt while the menu is open (no
+// darkening), for the whole crew: everyone sees who paused it (main.js). "Pause the game: No" keeps it running.
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -58,7 +58,7 @@ export function createUI(ctx) {
     const solo = ctx.solo();
     let html = '';
     if (page === 'main') {
-      html += `<div class="gq-title">Paused${solo ? '' : ' <small>· the game goes on (co-op)</small>'}</div>`;
+      html += `<div class="gq-title">Paused${solo ? '' : S.pause ? ' <small>· for everyone</small>' : ' <small>· the game goes on</small>'}</div>`;
       html += row('<button class="gq-item" data-go="resume">Resume <kbd>Esc</kbd></button>');
       html += row('<button class="gq-item" data-go="settings">Settings</button>');
       html += row('<button class="gq-item" data-go="controls">How to play</button>');
@@ -70,7 +70,7 @@ export function createUI(ctx) {
       html += '<div class="gq-head">Controls</div>' + slider('sens', 'Mouse speed', 0.3, 2.5, 0.1, (v) => `${(+v).toFixed(1)}×`) + toggle('invertY', 'Invert look');
       html += '<div class="gq-head">Picture</div>' + choice('quality', 'Quality', [['high', 'High'], ['low', 'Low'], ['off', 'Fast']])
         + choice('camera', 'Camera', [['first', 'First'], ['third', 'Third']]) + toggle('fps', 'FPS meter');
-      html += '<div class="gq-head">Interface</div>' + toggle('help', 'Controls list', 'Shown', 'Hidden') + toggle('pause', 'Pause when alone', 'Yes', 'No');
+      html += '<div class="gq-head">Interface</div>' + toggle('help', 'Controls list', 'Shown', 'Hidden') + toggle('pause', 'Pause the game', 'Yes', 'No');
       html += row('<small>Changes apply at once · Esc closes</small>', 'note');
     } else {
       html += `<div class="gq-title"><button class="gq-back" data-go="main">‹</button> How to play</div>`;

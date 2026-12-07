@@ -159,12 +159,14 @@ export function buildTruck() {
     pivots.push(new THREE.Vector3(3.05, 1.67, z * 0.95));
   }
 
-  // the side door toward the morgue (-z), in front of the loading hatch: hinged at its front edge (rig 7), it swings
-  // out while the hearse waits at the hatch, so the bodies have a way out. The view turns it through side.rotation.y.
+  // the side door toward the morgue (-z), in front of the loading hatch: it slides back along the coach (rig 7) while
+  // the hearse waits at the hatch, opening a dark doorway right behind the hatch (a door swung out stood edge-on in the
+  // hatch like a post). The view slides it through side.position.x.
   const side = new THREE.Object3D();
   g.add(side);
   {
     const x0 = 0.72, w = 1.16, door = plain('#5a3a64', 0.35, 1.1);
+    k.add(BOX, plain('#0d0812', 0.2, 0.3), { pos: [x0 + w / 2, 1.62, -0.972], scale: [w - 0.08, 1.24, 0.012], outline: false }); // the doorway behind it
     k.add(BOX, door, { pos: [x0 + w / 2, 1.62, -0.995], scale: [w, 1.32, 0.05], rig: 7 });
     k.add(BOX, dark, { pos: [x0 + w / 2, 1.95, -1.025], scale: [w * 0.62, 0.42, 0.02], rig: 7, outline: false }); // a dark little window
     k.add(BOX, bone, { pos: [x0 + w * 0.48, 1.6, -1.03], scale: [w * 0.8, 0.07, 0.02], rig: 7, outline: false }); // a bone-white band
@@ -177,7 +179,7 @@ export function buildTruck() {
   const hullMat = rigHullMat(paint, 0.03);
   const { geo, hull } = k.bake();
   const mesh = new THREE.Mesh(geo, paint), ink = new THREE.Mesh(hull, hullMat);
-  const pose = () => { paint.uniforms.uSpin.value = wheels[0].rotation.z; paint.uniforms.uGate.value = gate.rotation.z; paint.uniforms.uSide.value = side.rotation.y; paint.uniformsNeedUpdate = true; hullMat.uniformsNeedUpdate = true; };
+  const pose = () => { paint.uniforms.uSpin.value = wheels[0].rotation.z; paint.uniforms.uGate.value = gate.rotation.z; paint.uniforms.uSide.value = side.position.x; paint.uniformsNeedUpdate = true; hullMat.uniformsNeedUpdate = true; };
   mesh.onBeforeRender = pose;
   ink.onBeforeRender = pose;
   g.add(mesh, ink);

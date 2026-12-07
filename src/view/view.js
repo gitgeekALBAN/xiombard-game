@@ -372,8 +372,8 @@ export class View {
       if (e.kind === 'truck') {
         const gate = e.groups[0].userData.gate;
         gate.rotation.z += ((gate.userData.open ? -1.45 : 0) - gate.rotation.z) * a * 0.4;
-        const side = e.groups[0].userData.side; // swings out toward the morgue (-z)
-        side.rotation.y += ((side.userData.open ? 1.5 : 0) - side.rotation.y) * a * 0.4;
+        const side = e.groups[0].userData.side; // slides back along the coach, clear of the hatch
+        side.position.x += ((side.userData.open ? 1.1 : 0) - side.position.x) * a * 0.4;
       }
     }
     this.graves.update(this.time);

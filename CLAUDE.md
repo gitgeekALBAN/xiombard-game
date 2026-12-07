@@ -140,7 +140,7 @@ Live: https://gitgeekalban.github.io/xiombard-game/
 - `src/view/models.js` — every mesh model built from primitives in code (coffins, truck, headstones, trees, the shovel).
   The truck is a covered hearse (`models/truck.js`): the old pickup's cab in front of a closed coach with curtained oval
   windows, a railed roof, two rear doors (rig 5 and 6 in `paint-props.js`, kept shut) and a side door toward the morgue
-  (rig 7) that swings open while it waits at the hatch.
+  (rig 7) that slides back along the coach while it waits at the hatch, opening a dark doorway behind the hatch.
   The coach's sides and roof are colliders in `TRUCK.boxes`; the load rides inside and leaves only through the hatch.
 - New models follow one routine: screenshot the current one from fixed cameras (`view.debugCam`), turn the shots into
   concept art (front, side, rear, top and three-quarter views) with an image model, then build it in code from the sheet.
@@ -161,8 +161,10 @@ Live: https://gitgeekalban.github.io/xiombard-game/
   one control per line, folded until H), the **reward card**, and the **Esc menu**: a small panel at the right edge,
   never full screen, never darkening; its rows appear one after another in quick steps; Esc (or a click on the game)
   closes it at once; settings (volume, mouse speed, invert look, picture quality, camera, FPS meter, controls list,
-  pause when alone) apply as they change and are kept in `localStorage` (`gq-settings`). Playing alone the game eases
-  to a halt behind the menu; with guests it cannot pause and says so. Touch screens get ☰ and NOTE buttons.
+  pause the game) apply as they change and are kept in `localStorage` (`gq-settings`). The menu open on anyone's
+  screen eases the game to a halt for the whole crew (decided 2026-12-07): a guest sends `ps` in its input, the host
+  sends who paused it in the state (`st.pause`) and every screen shows "Paused by ..."; the network keeps running.
+  "Pause the game: No" in someone's settings keeps their menu from pausing. Touch screens get ☰ and NOTE buttons.
 - The station choices (outfit, charms, candles) use the same frame; while one is open the hint line steps aside
   (`body.choosing`). The page-wide `canvas` rule pins the game canvas full screen, so any other canvas in the HUD
   (the charm pictures) must reset `position`, or it escapes its box.

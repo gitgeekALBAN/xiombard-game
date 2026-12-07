@@ -356,6 +356,8 @@ function renderCandles(me) {
 
 function applyState(st) {
   view.setState(st);
+  if (!sim) pausedBy = st.pause || []; // a guest learns from the host who has the game paused
+  showPausedBy();
   for (const ev of st.ev || []) if (ev.type === 'reward') ui.showReward(ev);
   ui.renderTasks(st, myId);
   renderCard(st.players.find((p) => p.id === myId));
@@ -383,6 +385,16 @@ function applyState(st) {
   $('grip').classList.toggle('show', grip >= 0);
   $('gripfill').style.width = `${Math.max(0, grip) * 100}%`;
   $('gripfill').style.background = grip < 0.3 ? '#e2584a' : '#cfe8a0';
+}
+// "Paused by ..." at the top of every screen while anyone has the menu open
+let pausedShown = '';
+function showPausedBy() {
+  const key = hostConn || guests.size ? pausedBy.join(', ') : ''; // alone, the menu itself says it
+  if (key === pausedShown) return;
+  pausedShown = key;
+  const el = $('pausedby');
+  el.classList.toggle('show', !!key);
+  el.innerHTML = key ? `<b>Paused</b> by ${escapeHtml(key)}<small>${pausedBy.length > 1 ? 'they close their menus' : 'it closes its menu'} to play on</small>` : '';
 }
 // The run is lost (a gate broke, or a body walked off to town): the screen, with Restart for the host.
 let overShown = '';
@@ -417,19 +429,25 @@ const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&l
 
 // ---------- loop ----------
 let last = performance.now();
-let timeScale = 1; // eases toward 0 while the menu is open in a game of one (see frame)
-function tick(dt) {
-  sunsetDrum(dt);
+// The pause is for everyone (decided 2026-12-07): the Esc menu open on any screen, the host's or a guest's, halts the
+// game for the whole crew (unless that player turned "Pause the game" off in the settings). A guest says so in its
+// input (ps); the host eases the simulation to a halt and sends who paused it with every snapshot (st.pause), and
+// every screen shows "Paused by ...". The network keeps running all the while: dt is real time, simDt the game's.
+let timeScale = 1; // eases toward 0 while anyone has the menu open (see frame)
+let pausedBy = []; // who has the game paused right now (names)
+function tick(dt, simDt = dt) {
+  sunsetDrum(simDt);
   if (sim) {
     if (playing) sim.setInput(myId, { ...readInput(dt) });
-    bots.update(dt);
-    sim.update(dt);
+    bots.update(simDt);
+    sim.update(simDt);
     if (sim.version !== view.version) view.setEntities(sim.describe(), sim.version);
     view.setTransforms(sim.transforms(), sim.version, true);
     netAcc += dt;
     if (netAcc >= 0.05) {
       netAcc = 0;
       const st = sim.state();
+      st.pause = pausedBy;
       applyState(st);
       if (guests.size) {
         const buf = sim.transforms().buffer;
@@ -443,6 +461,7 @@ function tick(dt) {
     }
   } else if (hostConn && playing) {
     readInput(dt);
+    input.ps = ui.open && ui.settings.pause ? 1 : 0; // my menu is open: the host pauses everyone
     inAcc += dt;
     if (inAcc >= 1 / 30) { inAcc = 0; hostConn.send({ t: 'in', ...input }); }
   }
@@ -491,10 +510,15 @@ function frame(now) {
   const raw = (now - last) / 1000;
   const dt = Math.min(0.05, raw);
   last = now;
-  const halt = ui.open && ui.settings.pause && sim && !guests.size;
+  if (sim) { // the host decides: its own menu, or any guest's
+    pausedBy = [];
+    if (playing && ui.open && ui.settings.pause) pausedBy.push(playerName());
+    for (const g of guests.values()) { const p = sim.byId(g.id); if (p && p.input && p.input.ps) pausedBy.push(p.name); }
+  }
+  const halt = pausedBy.length > 0;
   timeScale += ((halt ? 0 : 1) - timeScale) * Math.min(1, dt * 6);
   if (timeScale < 0.02 && halt) timeScale = 0;
-  tick(dt * timeScale);
+  tick(dt, dt * timeScale);
   if (ready) view.frame(dt * Math.max(timeScale, 0.15), look); // nothing is drawn until warmUp has compiled the shaders: a draw would compile them on the spot
   measure(now, raw);
   requestAnimationFrame(frame);
