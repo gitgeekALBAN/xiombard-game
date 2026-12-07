@@ -1,7 +1,7 @@
 import { View } from './view/view.js';
 import { Sim } from './sim/game.js';
 import { hostRoom, joinRoom, routeOf, joinLobby } from './net.js';
-import { unlockAudio, setVolume, sfx } from './audio.js';
+import { unlockAudio, setVolume, sfx, startMusic, setMusicVolume, setMusicMood } from './audio.js';
 import { createUI } from './ui.js';
 import { touch, initTouch, isTouchDevice, canTouch, setTouchMode, goLandscape } from './touch.js';
 import { OUTFITS, RITES, CANDLES, MAX_CANDLES } from './shared/layout.js';
@@ -110,6 +110,7 @@ addEventListener('keydown', (e) => {
   if (choosing && choiceN && (e.code === 'KeyE' || e.code === 'Enter')) { pickOutfit(choiceSel); return; } // take the highlighted one
   if (myCandles && (e.code === 'KeyE' || e.code === 'Enter')) { candleConfirm(); return; } // confirm this step of the candles
   if (myCandles && candleStep === 1 && e.code === 'KeyQ') { candleStep = 0; renderCandles({ cnd: myCandles }); return; } // back to the color
+  if (e.code === 'Space') input.sp = (input.sp || 0) + 1; // mashed while knocked out: come round sooner
   if (e.code === 'KeyE') input.g++;
   if (e.code === 'KeyQ') input.th++;
   if (e.code === 'KeyR') input.fl++;
@@ -164,6 +165,7 @@ function readInput(dt) {
   input.mx = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0) + touch.mx;
   input.run = k('ShiftLeft') || k('ShiftRight') || touch.run;
   input.jump = k('Space') || touch.jump;
+  if (touch.jump && !readInput.tj) input.sp = (input.sp || 0) + 1; readInput.tj = touch.jump; // a tap on JUMP counts as a press
   input.dig = k('KeyF') || touch.dig;
   input.lmb = lmbHeld && document.pointerLockElement === canvas;
   input.yaw = look.yaw;
@@ -183,6 +185,7 @@ let queued = null;   // a Host / Join pressed before that, run when it is
 
 function startPlaying() {
   playing = true;
+  unlockAudio(); startMusic(); // the waltz (audio.js): it needs the gesture that started the game
   document.body.classList.add('playing');
   $('menu').classList.add('hidden');
   $('hud').classList.add('visible');
@@ -411,6 +414,7 @@ function applyState(st) {
     // the last minute before sunset: the sky reddens toward dusk (the sim's own twilight takes over at the end)
     view.setDay?.(warn ? Math.min(light, 0.5 + 0.5 * Math.max(0, (left - 10) / 50)) : light);
     sunsetLeft = warn ? left : -1;
+    setMusicMood(night, warn ? 1 - left / 60 : 0); // the waltz: the night's version; quicker through the last minute
     document.body.classList.toggle('night', !!night);
     $('phase').classList.toggle('warn', !!warn);
     const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
@@ -418,12 +422,26 @@ function applyState(st) {
       : warn ? `<b>Day ${day}</b> ${clock} to sunset!<small>One minute to sunset!</small>` : `<b>Day ${day}</b> ${clock} to dusk<small>bury them before dark</small>`;
   }
   showOver(st.over);
+  showKo(st.players.find((p) => p.id === myId));
   const me = st.players.find((p) => p.id === myId);
   $('hint').textContent = me ? hintText(me.hint) : '';
   const grip = me ? me.grip : -1;
   $('grip').classList.toggle('show', grip >= 0);
   $('gripfill').style.width = `${Math.max(0, grip) * 100}%`;
   $('gripfill').style.background = grip < 0.3 ? '#e2584a' : '#cfe8a0';
+}
+// Knocked out: a ring in the middle of the screen fills with every Space (or the GET UP button), and a countdown.
+// Buried alive: the screen goes to earth with a countdown to digging out.
+let koShown = '';
+function showKo(me) {
+  const ko = me && me.ko, gr = me && me.grave, key = ko ? `k${ko[0]}|${ko[1]}` : gr ? `g${gr}` : '';
+  if (key === koShown) return;
+  koShown = key;
+  const el = $('ko');
+  el.className = ko ? 'show' : gr ? 'show grave' : '';
+  if (ko) el.innerHTML = `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="bg"/><circle cx="50" cy="50" r="42" class="fill" style="stroke-dashoffset:${(264 * (1 - ko[0])).toFixed(1)}"/></svg>`
+    + `<b>KNOCKED OUT</b><span>${touch.active ? 'tap JUMP' : 'mash Space'} to get up · ${ko[1]}s</span><small>a friend's shovel wakes you at once</small>`;
+  else if (gr) el.innerHTML = `<b>BURIED ALIVE</b><span>digging your way out... ${gr}s</span>`;
 }
 // "Paused by ..." at the top of every screen while anyone has the menu open
 let pausedShown = '';
@@ -526,7 +544,7 @@ if (/fps/.test(location.search + location.hash)) togglePerf(true);
 const ui = createUI({
   setFirstPerson, isFirstPerson: () => view.firstPerson,
   setQuality: (q) => view.post?.setQuality?.(q), quality: () => view.post?.quality || 'high',
-  setVolume, setSens: (k) => { sensK = k; }, setInvertY: (b) => { invertY = b; },
+  setVolume, setMusic: (v) => setMusicVolume(v), setSens: (k) => { sensK = k; }, setInvertY: (b) => { invertY = b; },
   togglePerf: (on) => togglePerf(!!on || /fps/.test(location.search + location.hash)),
   solo: () => !hostConn && !guests.size,
   leave: () => location.reload(),

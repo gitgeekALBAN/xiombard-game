@@ -7,9 +7,9 @@ export const ROAD_Z = 15;
 export const ROAD_HALF = 2.2;
 export const TRUCK_STOP_X = 4.6; // the coach's rear lines up with the loading hatch (MORGUE.hatch)
 export const TRUCK_START_X = 60;
-export const PILE = { x: -5.4, z: 6.82 }; // fresh coffins: the morgue's stock table (MORGUE.stock)
+export const PILE = { x: -12.2, z: 8.1 }; // fresh coffins: the morgue's stock table (MORGUE.stock)
 export const SPAWN = { x: 0.8, z: 9.4 }; // inside the morgue
-export const CARPENTER = { x: -15.4, z: 7.4 }; // the carpenter's corner by the shed: the workbench where coffins are built
+export const CARPENTER = { x: -15.6, z: 4.1 }; // the workshop outside the morgue's south-west corner: the workbench where coffins are built
 
 export const PLOT_HALF = { x: 0.65, z: 1.3 };
 export const PLOT_MAX_DEPTH = 1.25;
@@ -48,9 +48,10 @@ export const TRUCK = {
 // passes bodies in through the loading hatch; the south door leads out to the graveyard. Inside, a body goes from
 // station to station, east to west along the north wall and back along the south wall, so the intake and the coffin
 // table are at opposite ends of the chain (8-10 s of walking with a body: a crew splits the work and throws bodies on):
-//   intake (under the hatch, east) -> registry desk (E writes the name tag) -> dressing table (E: pick an outfit)
-//   -> the chapel bier in the south-west corner (the blessing) -> the stock table, where coffins built in the workshop
-//   ride in on a belt through the south wall, by the south door -> lid (F) and nails (F) -> out the door to the graves.
+//   intake (under the hatch, east; the body rides in from the hearse on rollers) -> registry desk (E writes the name
+//   tag) -> dressing table (E: pick an outfit) -> the chapel bier (the blessing): all four in a row along the north wall
+//   -> the stock table on the west wall, where coffins built in the workshop outside ride in on a belt through a slot in
+//   the wall -> lid (F) and nails (F) -> out the south door to the graves.
 // The east end is the clerk's office: nails and boards are kept there.
 const STATION = { hx: 1.1, hz: 0.42, top: 0.85 }; // a table a body lies on lengthwise (along x)
 export const MORGUE = {
@@ -58,19 +59,18 @@ export const MORGUE = {
   door: [-3.6, -0.4], // south door (x range), wide enough to carry a coffin through, by the stock table
   hatch: [4.6, 7.2], hatchSill: 0.9, hatchTop: 2.0, // loading hatch in the north wall (east end)
   table: { x: 5.9, z: 11.35, ...STATION },  // 1 intake table under the hatch
-  desk: { x: -3.4, z: 11.35, ...STATION },  // 2 registry desk: a body on it gets its name tag written (E)
-  dress: { x: -8.8, z: 11.35, ...STATION }, // 3 dressing table: a body on it is dressed in the outfit you pick (E)
-  stock: { x: -5.4, z: 6.82, hx: 1.3, hz: 0.66, top: 0.5 }, // 5 a fresh coffin is put here from the stockroom: along the south wall by the door
-  chapel: { x: -10.3, z: 7.0, ...STATION }, // 4 the bier in the chapel corner (south-west): a body on it is blessed with a charm
-  charmRack: { x: -12.25, z: 6.16, y: 1.45 }, // the charms hang on the south wall beside the bier
-  noDelivery: { x: -0.6, y: 1.35 }, // the big red button on the north wall: no more hearse today (tomorrow's comes double)
+  desk: { x: 1.2, z: 11.35, ...STATION },  // 2 registry desk: a body on it gets its name tag written (E)
+  dress: { x: -3.6, z: 11.35, ...STATION }, // 3 dressing table: a body on it is dressed in the outfit you pick (E)
+  stock: { x: -12.2, z: 8.1, hx: 0.66, hz: 1.3, top: 0.5 }, // 5 the end of the coffin belt, against the west wall
+  chapel: { x: -8.4, z: 11.35, ...STATION }, // 4 the bier, last of the row on the north wall: a body on it is blessed with a charm
+  charmRack: { x: -8.4, z: 12.24, y: 1.75 }, // the charms hang on the north wall over the bier
+  noDelivery: { x: 3.3, y: 1.35 }, // the big red button on the north wall: no more hearse today (tomorrow's comes double)
   // two hand-in windows in the office end of the south wall: a counter inside under each sign (odd deliveries go here)
   windows: { lost: { x: 8.0, z: 6.0, top: 1.0 }, police: { x: 11.2, z: 6.0, top: 1.0 } },
-  workshopDoor: [7.5, 9.2], // an open doorway in the west wall (z range), out to the workshop and its workbench
-  // the belt: a slot in the south wall behind the stock table, a coffin built at the workbench rides through it onto the
-  // table (x range of the slot, its sill and top)
-  beltSlot: { x0: -6.85, x1: -3.95, y0: 0.42, y1: 1.18 },
-  rack: { x: -12.86, z0: 9.45, dz: 0.66, y: 1.5 }, // the outfits on show by the dressing table (west wall)
+  // the coffin belt: a slot in the west wall behind the stock table; a coffin built in the workshop rides through it onto
+  // the table (z range of the slot, its sill and top)
+  beltSlot: { z0: 6.85, z1: 9.35, y0: 0.42, y1: 1.18 },
+  rack: { x: -12.86, z0: 9.85, dz: 0.58, y: 1.5 }, // the outfits on show by the dressing table (west wall)
   crate: { x: 12.3, z: 8.2, hx: 0.45, hy: 0.35, hz: 0.35 }, // nails and boards, in the office
   office: [ // clerk's desk and filing cabinets in the east end: furniture you bump into
     { c: [8.6, 0.4, 11.5], h: [0.85, 0.4, 0.4], kind: 'desk' },
@@ -78,7 +78,7 @@ export const MORGUE = {
     { c: [12.5, 0.75, 10.6], h: [0.3, 0.75, 0.45], kind: 'cabinet' },
     { c: [6.4, 0.25, 6.5], h: [0.9, 0.25, 0.25], kind: 'bench' },
   ],
-  lamps: [[-8.8, 9.4], [-3.4, 9.4], [5.9, 9.4], [10.2, 9.4], [-10.3, 7.6]], // over the stations; the last one over the bier
+  lamps: [[-3.6, 9.4], [1.2, 9.4], [5.9, 9.4], [10.2, 9.4], [-8.4, 9.4]], // over the stations; the last one over the bier
   // lit windows: x, z on the wall's center line and the wall's outward normal (the view draws them, the lighting
   // throws their light onto the ground outside)
   wins: [[-10.5, 6.0, 0, -1], [-8.1, 6.0, 0, -1], [5, 6.0, 0, -1], [9.5, 6.0, 0, -1], [-6, 12.4, 0, 1], [2.2, 12.4, 0, 1], [10.5, 12.4, 0, 1], [13, 7.6, 1, 0]],
@@ -138,15 +138,13 @@ export function morgueBoxes(withFurniture = true) {
   const wallZ = (x, z0, z1) => out.push({ c: [x, M.h / 2, (z0 + z1) / 2], h: [t, M.h / 2, (z1 - z0) / 2], wall: 1 });
   wallX(M.z1, M.x0, M.hatch[0]); wallX(M.z1, M.hatch[1], M.x1);
   wallX(M.z1, M.hatch[0], M.hatch[1], 0, M.hatchSill); wallX(M.z1, M.hatch[0], M.hatch[1], M.hatchTop, M.h);
-  // the south wall: the door, and the belt's slot behind the stock table (wall under and over it)
-  const bs = M.beltSlot;
-  wallX(M.z0, M.x0, bs.x0); wallX(M.z0, bs.x0, bs.x1, 0, bs.y0); wallX(M.z0, bs.x0, bs.x1, bs.y1, M.h);
-  wallX(M.z0, bs.x1, M.door[0]); wallX(M.z0, M.door[1], M.x1); wallX(M.z0, M.door[0], M.door[1], 2.2, M.h);
-  // the belt's hood outside, closing the slot from the yard
-  out.push({ c: [(bs.x0 + bs.x1) / 2, (bs.y1 + 0.1) / 2, M.z0 - t - 0.55], h: [(bs.x1 - bs.x0) / 2 + 0.06, (bs.y1 + 0.1) / 2, 0.55], wall: 1 });
-  // the west wall with the workshop doorway (a lintel over it), the east wall whole
+  wallX(M.z0, M.x0, M.door[0]); wallX(M.z0, M.door[1], M.x1); wallX(M.z0, M.door[0], M.door[1], 2.2, M.h);
+  // the west wall with the belt's slot behind the stock table (wall under and over it), the east wall whole
   const wallZy = (x, z0, z1, y0, y1) => out.push({ c: [x, (y0 + y1) / 2, (z0 + z1) / 2], h: [t, (y1 - y0) / 2, (z1 - z0) / 2], wall: 1 });
-  wallZy(M.x0, M.z0, M.workshopDoor[0], 0, M.h); wallZy(M.x0, M.workshopDoor[1], M.z1, 0, M.h); wallZy(M.x0, M.workshopDoor[0], M.workshopDoor[1], 2.3, M.h);
+  const bs = M.beltSlot;
+  wallZy(M.x0, M.z0, bs.z0, 0, M.h); wallZy(M.x0, bs.z1, M.z1, 0, M.h); wallZy(M.x0, bs.z0, bs.z1, 0, bs.y0); wallZy(M.x0, bs.z0, bs.z1, bs.y1, M.h);
+  // the belt's hood outside, closing the slot from the yard
+  out.push({ c: [M.x0 - t - 0.55, (bs.y1 + 0.1) / 2, (bs.z0 + bs.z1) / 2], h: [0.55, (bs.y1 + 0.1) / 2, (bs.z1 - bs.z0) / 2 + 0.06], wall: 1 });
   wallZ(M.x1, M.z0, M.z1);
   if (withFurniture) {
     for (const tb of [M.table, M.desk, M.dress, M.stock, M.chapel]) out.push({ c: [tb.x, tb.top / 2, tb.z], h: [tb.hx, tb.top / 2, tb.hz] });

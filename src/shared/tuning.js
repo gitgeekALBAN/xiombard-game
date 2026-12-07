@@ -45,7 +45,13 @@ export const TUNING = {
   nailedDigOut: 2,        // ... times this when its coffin was nailed shut (what nails buy now)
   digHelp: 0.25,          // each normal zombie helping it speeds that up by this much
   helperShare: 0.35,      // share of normals that go and help a grave before heading for a gate
-  playerGetUp: 2.5,       // seconds a digger knocked down by a zombie (or a friend's shovel) lies before getting up
+  playerGetUp: 2.5,       // (unused since the knockout below)
+  // knocked out (a zombie's blow, a friend's shovel, something thrown): back up by yourself after koTime, sooner by
+  // mashing Space koPresses times; a friend's shovel on you wakes you at once
+  koTime: 5,
+  koPresses: 7,
+  // a friend buried alive (a limp digger in a dug grave, filled): digs themselves out after this many seconds
+  friendDigOut: 8,
   outsideWarnEvery: 15,   // seconds between "Body outside the fence!" warnings in the last minute
 
   // --- co-op ---

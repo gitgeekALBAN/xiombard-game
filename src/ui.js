@@ -12,7 +12,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 // ---------- settings ----------
 const KEY = 'gq-settings';
-export const DEFAULTS = { volume: 80, sens: 1, invertY: false, quality: '', camera: 'first', fps: false, help: false, pause: true };
+export const DEFAULTS = { volume: 80, music: 60, sens: 1, invertY: false, quality: '', camera: 'first', fps: false, help: false, pause: true };
 export function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
 }
@@ -35,6 +35,7 @@ export function createUI(ctx) {
   // --- apply everything once at start ---
   const apply = () => {
     ctx.setVolume(S.volume / 100);
+    ctx.setMusic(S.music / 100);
     ctx.setSens(S.sens);
     ctx.setInvertY(S.invertY);
     if (S.quality) ctx.setQuality(S.quality);
@@ -66,7 +67,7 @@ export function createUI(ctx) {
     } else if (page === 'settings') {
       if (!S.quality) S.quality = ctx.quality();
       html += `<div class="gq-title"><button class="gq-back" data-go="main">‹</button> Settings</div>`;
-      html += '<div class="gq-head">Sound</div>' + slider('volume', 'Volume', 0, 100, 5);
+      html += '<div class="gq-head">Sound</div>' + slider('volume', 'Volume', 0, 100, 5) + slider('music', 'Music', 0, 100, 5);
       html += '<div class="gq-head">Controls</div>' + slider('sens', 'Mouse speed', 0.3, 2.5, 0.1, (v) => `${(+v).toFixed(1)}×`) + toggle('invertY', 'Invert look');
       html += '<div class="gq-head">Picture</div>' + choice('quality', 'Quality', [['high', 'High'], ['low', 'Low'], ['off', 'Fast']])
         + choice('camera', 'Camera', [['first', 'First'], ['third', 'Third']]) + toggle('fps', 'FPS meter');

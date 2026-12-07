@@ -297,6 +297,18 @@
       /* "Paused by ..." for the whole crew, under the phase line */
       #pausedby { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); z-index: 5; display: none; text-align: center; padding: 8px 16px; }
       #pausedby.show { display: block; }
+      /* knocked out: a ring that fills with Space; buried alive: the screen goes to earth */
+      #ko { position: fixed; inset: 0; display: none; z-index: 4; pointer-events: none; text-align: center; color: var(--gq-cream, #efe6d6); font-family: Georgia, serif; text-shadow: 2px 2px 0 #000; }
+      #ko.show { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+      #ko svg { width: 120px; height: 120px; transform: rotate(-90deg); }
+      #ko circle { fill: none; stroke-width: 9; }
+      #ko .bg { stroke: rgba(16, 14, 30, .7); }
+      #ko .fill { stroke: #f0c060; stroke-dasharray: 264; stroke-linecap: round; }
+      #ko b { display: block; margin-top: 8px; font-size: 24px; letter-spacing: .12em; color: #f0c060; }
+      #ko span { display: block; margin-top: 4px; font-size: 16px; }
+      #ko small { display: block; margin-top: 2px; font-size: 12px; opacity: .75; }
+      #ko.grave { background: radial-gradient(ellipse at 50% 40%, rgba(70, 48, 34, .92), rgba(24, 16, 12, .98)); }
+      #ko.grave b { color: #d9b48a; }
       #pausedby b { color: #f0c060; letter-spacing: .08em; margin-right: 6px; }
       #pausedby small { display: block; font-size: 12px; opacity: .75; }
       #over .gq-title { justify-content: center; font-size: 22px; color: #e2584a; }
@@ -429,6 +441,7 @@
     <div id="labels"></div>
     <div id="over" class="gq"></div>
     <div id="pausedby" class="gq"></div>
+    <div id="ko"></div>
     <div id="lost">The host left the graveyard.<br />Click to go back.</div>
     <script type="module" src="./src/main.js"></script>
   </body>

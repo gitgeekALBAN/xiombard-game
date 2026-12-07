@@ -64,6 +64,9 @@ export function buildMorgue(scene, batch) {
   const tb = Mg.table;
   w(G.box, slab, M([tb.x, tb.top - 0.05, tb.z], [0, 0, 0], [tb.hx * 2, 0.1, tb.hz * 2]), 0.016);
   legs(tb, tb.top - 0.1);
+  // rollers across it and on through the hatch: the body rides in off the hearse (acceptBody)
+  for (let i = 0; i < 7; i++) w(G.cyl6, MAT.iron, M([tb.x, tb.top + 0.01, tb.z - tb.hz + 0.06 + i * 0.22], [0, 0, Math.PI / 2], [0.03, tb.hx * 2 - 0.2, 0.03]), 0);
+  w(G.box, MAT.iron, M([tb.x, Mg.hatchSill + 0.02, Mg.z1], [0, 0, 0], [tb.hx * 2 - 0.2, 0.04, 0.5]), 0); // a roller plate over the sill
   // 2 registry: a long clerk's counter with a panelled front; the ledger, an inkwell and a quill at the back edge
   const dk = Mg.desk;
   w(G.box, MAT.board, M([dk.x, dk.top - 0.04, dk.z], [0, 0, 0], [dk.hx * 2 + 0.1, 0.08, dk.hz * 2 + 0.08]), 0.016);
@@ -158,34 +161,29 @@ export function buildMorgue(scene, batch) {
     costumes.name = 'costumes';
     scene.add(costumes);
   }
-  // 5 the stock table: the end of the belt. Coffins built in the workshop ride in through a slot in the south wall
-  // (a dark rubber-flap curtain, a hood outside) on rollers across the table top.
-  const sk = Mg.stock, bs = Mg.beltSlot, bw = bs.x1 - bs.x0, bc = (bs.x0 + bs.x1) / 2;
+  // 5 the stock table against the west wall: the end of the coffin belt. Coffins built in the workshop outside ride in
+  // through a slot in the wall (rubber flaps, a hood outside) on rollers across the table top.
+  const sk = Mg.stock, bs = Mg.beltSlot, bw = bs.z1 - bs.z0, bc = (bs.z0 + bs.z1) / 2;
   w(G.box, MAT.woodDark, M([sk.x, sk.top - 0.06, sk.z], [0, 0, 0], [sk.hx * 2, 0.08, sk.hz * 2]), 0.016);
   legs(sk, sk.top - 0.1, MAT.woodDark, 0.1);
-  for (let i = 0; i < 9; i++) w(G.cyl6, MAT.iron, M([sk.x, sk.top - 0.005, sk.z - sk.hz + 0.08 + i * ((sk.hz * 2 - 0.16) / 8)], [0, 0, Math.PI / 2], [0.035, sk.hx * 2 - 0.1, 0.035]), 0); // rollers
-  for (const sx of [-1, 1]) w(G.box, MAT.iron, M([sk.x + sx * (sk.hx - 0.02), sk.top + 0.03, sk.z], [0, 0, 0], [0.04, 0.08, sk.hz * 2]), 0); // side rails
-  for (let i = 0; i < 7; i++) w(G.box, spec('#140f1c'), M([bs.x0 + 0.21 + i * ((bw - 0.42) / 6), (bs.y0 + bs.y1) / 2, Mg.z0 - 0.02], [0, 0, (i % 2 ? 1 : -1) * 0.04], [bw / 7 - 0.02, bs.y1 - bs.y0, 0.02]), 0); // rubber flaps
-  w(G.box, MAT.board, M([bc, bs.y1 + 0.06, Mg.z0], [0, 0, 0], [bw + 0.3, 0.12, 0.3]), 0.012); // the slot's frame
-  for (const x of [bs.x0, bs.x1]) w(G.box, MAT.board, M([x, (bs.y0 + bs.y1) / 2, Mg.z0], [0, 0, 0], [0.1, bs.y1 - bs.y0 + 0.1, 0.3]), 0.012);
-  w(G.box, MAT.boardDark, M([bc, (bs.y1 + 0.1) / 2, Mg.z0 - Mg.t - 0.55], [0, 0, 0], [bw + 0.12, bs.y1 + 0.1, 1.1]), 0.014); // the hood outside
-  w(G.box, MAT.boardDark, M([bc, bs.y1 + 0.16, Mg.z0 - Mg.t - 0.57], [0.18, 0, 0], [bw + 0.3, 0.06, 1.25]), 0.014); // its little roof
-  // the workshop doorway in the west wall: an open frame with a lintel (the workbench stands just outside, under an awning)
-  const sd = Mg.workshopDoor, sdc = (sd[0] + sd[1]) / 2, sdw = sd[1] - sd[0];
-  for (const z of sd) w(G.box, MAT.board, M([Mg.x0, 1.15, z], [0, 0, 0], [0.3, 2.3, 0.14]), 0.012);
-  w(G.box, MAT.board, M([Mg.x0, 2.36, sdc], [0, 0, 0], [0.32, 0.14, sdw + 0.3]), 0.012);
-  w(G.box, MAT.stone, M([Mg.x0 - 0.35, 0.05, sdc], [0, 0, 0], [0.6, 0.1, sdw]), 0.012); // a step
-  // 5 the chapel corner by the south wall: a draped bier, two tall candles at its ends, the charm board on the wall
+  for (let i = 0; i < 9; i++) w(G.cyl6, MAT.iron, M([sk.x - sk.hx + 0.08 + i * ((sk.hx * 2 - 0.16) / 8), sk.top - 0.005, sk.z], [Math.PI / 2, 0, 0], [0.035, sk.hz * 2 - 0.1, 0.035]), 0); // rollers
+  for (const sz of [-1, 1]) w(G.box, MAT.iron, M([sk.x, sk.top + 0.03, sk.z + sz * (sk.hz - 0.02)], [0, 0, 0], [sk.hx * 2, 0.08, 0.04]), 0); // side rails
+  for (let i = 0; i < 7; i++) w(G.box, spec('#140f1c'), M([Mg.x0 + 0.02, (bs.y0 + bs.y1) / 2, bs.z0 + 0.21 + i * ((bw - 0.42) / 6)], [(i % 2 ? 1 : -1) * 0.04, 0, 0], [0.02, bs.y1 - bs.y0, bw / 7 - 0.02]), 0); // rubber flaps
+  w(G.box, MAT.board, M([Mg.x0, bs.y1 + 0.06, bc], [0, 0, 0], [0.3, 0.12, bw + 0.3]), 0.012); // the slot's frame
+  for (const z of [bs.z0, bs.z1]) w(G.box, MAT.board, M([Mg.x0, (bs.y0 + bs.y1) / 2, z], [0, 0, 0], [0.3, bs.y1 - bs.y0 + 0.1, 0.1]), 0.012);
+  w(G.box, MAT.boardDark, M([Mg.x0 - Mg.t - 0.55, (bs.y1 + 0.1) / 2, bc], [0, 0, 0], [1.1, bs.y1 + 0.1, bw + 0.12]), 0.014); // the hood outside
+  w(G.box, MAT.boardDark, M([Mg.x0 - Mg.t - 0.57, bs.y1 + 0.16, bc], [0, 0, -0.18], [1.25, 0.06, bw + 0.3]), 0.014); // its little roof
+  // 4 the chapel: a draped bier, two tall candles at its ends, the charm board on the wall behind it
   // (the charms themselves are painted on a quad below, with the signs' material)
-  const cp = Mg.chapel, rk = Mg.charmRack;
+  const cp = Mg.chapel, rk = Mg.charmRack, cf = cp.z > (Mg.z0 + Mg.z1) / 2 ? -1 : 1; // cf: toward the hall
   w(G.box, LIGHTING_C ? MAT.boardDark : MAT.woodDark, M([cp.x, cp.top - 0.05, cp.z], [0, 0, 0], [cp.hx * 2, 0.1, cp.hz * 2]), 0.016);
-  w(G.box, spec('#4a2a5a', { pat: P.stripes, p1: 3 }), M([cp.x, cp.top - 0.2, cp.z + cp.hz + 0.01], [0, 0, 0], [cp.hx * 2, 0.3, 0.02]), 0);
+  w(G.box, spec('#4a2a5a', { pat: P.stripes, p1: 3 }), M([cp.x, cp.top - 0.2, cp.z + cf * (cp.hz + 0.01)], [0, 0, 0], [cp.hx * 2, 0.3, 0.02]), 0);
   legs(cp, cp.top - 0.1, MAT.woodDark, 0.09);
   for (const sx of [-1, 1]) {
-    w(G.cyl6, MAT.iron, M([cp.x + sx * (cp.hx + 0.28), 0.55, cp.z + 0.1], [0, 0, 0], [0.03, 1.1, 0.03]), 0.008);
-    w(G.cyl6, spec('#efe6d0'), M([cp.x + sx * (cp.hx + 0.28), 1.2, cp.z + 0.1], [0, 0, 0], [0.05, 0.22, 0.05]), 0.008);
+    w(G.cyl6, MAT.iron, M([cp.x + sx * (cp.hx + 0.28), 0.55, cp.z + cf * 0.1], [0, 0, 0], [0.03, 1.1, 0.03]), 0.008);
+    w(G.cyl6, spec('#efe6d0'), M([cp.x + sx * (cp.hx + 0.28), 1.2, cp.z + cf * 0.1], [0, 0, 0], [0.05, 0.22, 0.05]), 0.008);
   }
-  w(G.box, MAT.boardDark, M([rk.x, rk.y, rk.z + 0.03], [0, 0, 0.02], [1.08, 0.38, 0.05]), 0.012);
+  w(G.box, MAT.boardDark, M([rk.x, rk.y, rk.z + cf * 0.03], [0, 0, 0.02], [1.08, 0.38, 0.05]), 0.012);
 
   // the NO DELIVERY button: a striped plate on the north wall; its big red cap is a mesh of its own (setNoDelivery)
   const nb = Mg.noDelivery, wallIn = Mg.z1 - Mg.t;
@@ -242,7 +240,7 @@ export function buildMorgue(scene, batch) {
   scene.add(roof);
 
   // lettering: one canvas, one sign per 128-pixel row: the two outside, then one over each station inside
-  const SIGNS = [['MORGUE', 64], ['DELIVERIES', 60], ['INTAKE', 60], ['REGISTRY', 58], ['DRESSING', 58], ['WORKSHOP', 56], ['OFFICE', 60], ['CHAPEL', 60], ['LOST & FOUND', 52], ['POLICE!', 62], ['NO DELIVERY', 50]];
+  const SIGNS = [['MORGUE', 64], ['DELIVERIES', 60], ['INTAKE', 60], ['REGISTRY', 58], ['DRESSING', 58], ['COFFINS', 58], ['OFFICE', 60], ['CHAPEL', 60], ['LOST & FOUND', 52], ['POLICE!', 62], ['NO DELIVERY', 50]];
   const CW = 512, CH = 128 * SIGNS.length, canvas = document.createElement('canvas');
   canvas.width = CW; canvas.height = CH;
   const g = canvas.getContext('2d'), tex = new THREE.CanvasTexture(canvas);
@@ -262,14 +260,14 @@ export function buildMorgue(scene, batch) {
   const signAt = (i, wm, m) => quad(0, i * 128, CW, 128, wm, wm / 4, m);
   signAt(0, 1.68, M([dc, 2.68, Mg.z0 - 0.2], [0, Math.PI, 0.04]));
   signAt(1, 2.1, M([hc, 2.5, Mg.z1 + 0.2], [0, 0, 0.04]));
-  // inside: on the north wall over the stations (facing into the hall), the workshop's over its doorway
+  // inside: on the north wall over the stations (facing into the hall), COFFINS over the belt on the west wall
   const north = (x, tilt) => M([x, 2.45, Mg.z1 - 0.2], [0, Math.PI, tilt]);
   signAt(2, 1.2, north(Mg.table.x, 0.03));
   signAt(3, 1.2, north(Mg.desk.x, -0.04));
-  signAt(4, 1.2, north(Mg.dress.x + 1.25, 0.05));
-  signAt(5, 1.3, M([Mg.x0 + 0.2, 2.65, sdc], [0, Math.PI / 2, -0.03]));
+  signAt(4, 1.2, north(Mg.dress.x, 0.05));
+  signAt(5, 1.3, M([Mg.x0 + 0.2, 2.45, bc], [0, Math.PI / 2, -0.03])); // over the coffin belt
   signAt(6, 1.1, north(Mg.office[0].c[0], -0.02));
-  signAt(7, 1.2, M([Mg.chapel.x, 2.45, Mg.z0 + 0.2], [0, 0, -0.04])); // on the south wall over the bier, facing into the hall
+  signAt(7, 1.2, north(Mg.chapel.x, -0.04)); // on the north wall over the bier, facing into the hall
   signAt(8, 1.3, M([Mg.windows.lost.x, 2.4, Mg.z0 + 0.2], [0, 0, 0.03]));
   signAt(9, 1.2, M([Mg.windows.police.x, 2.4, Mg.z0 + 0.2], [0, 0, -0.03]));
   signAt(10, 1.2, M([Mg.noDelivery.x, Mg.noDelivery.y + 0.62, Mg.z1 - 0.2], [0, Math.PI, 0.03]));
@@ -314,7 +312,9 @@ export function buildMorgue(scene, batch) {
     const rt = new THREE.CanvasTexture(rc);
     rt.colorSpace = THREE.SRGBColorSpace;
     const rack = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.25), new THREE.MeshBasicMaterial({ map: rt, alphaTest: 0.5, fog: true }));
-    rack.position.set(Mg.charmRack.x, Mg.charmRack.y, Mg.charmRack.z + 0.065);
+    const cf2 = Mg.charmRack.z > (Mg.z0 + Mg.z1) / 2 ? -1 : 1;
+    rack.position.set(Mg.charmRack.x, Mg.charmRack.y, Mg.charmRack.z + cf2 * 0.065);
+    if (cf2 < 0) rack.rotation.y = Math.PI; // on the north wall: facing into the hall
     rack.name = 'charm-rack';
     scene.add(rack);
   }
@@ -374,7 +374,7 @@ export function buildMorgue(scene, batch) {
     };
     chalk("TODAY'S JOBS", 330, 82, 64, '#f2e6a0');
     g.strokeStyle = 'rgba(242,230,160,0.7)'; g.lineWidth = 4; g.beginPath(); g.moveTo(320, 98); g.lineTo(720, 94); g.stroke();
-    [['1.', 'Take them in at the hatch'], ['2.', 'Register  ·  Dress  ·  Bless'], ['3.', 'Build a coffin (workbench by the shed)'],
+    [['1.', 'Take them in at the hatch'], ['2.', 'Register  ·  Dress  ·  Bless'], ['3.', 'Build a coffin (the workshop, south-west)'],
       ['4.', 'Into the coffin  ·  lid  ·  nails'], ['5.', 'Dig  ·  Bury  ·  Light the candles']]
       .forEach(([n, t], i) => { chalk(n, 70, 170 + i * 76, 44, '#f6b8b8'); chalk(t, 130, 170 + i * 76, 44); });
     chalk('Guard the gates at night!', 540, 535, 34, '#bfe6ff');

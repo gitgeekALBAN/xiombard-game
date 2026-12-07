@@ -40,6 +40,7 @@ const WINDOW_WAIT = 6;      // seconds from the bell to the shutter going up
 const WINDOW_OPEN = 20;     // seconds a hand-in window stays open (counted again from each hand-in)
 const ZOMBIE_STUN = 4;      // seconds a zombie sees stars after being hit with something thrown
 const CHANT_TIME = 3.2;
+const INTAKE_RIDE = 1.6; // seconds a body takes to ride in off the hearse onto the intake table
 // all of the day's bodies laid to rest pays a little cash (supplies come only with the morning hearse, see TUNING)
 const DAY_REWARD = { cash: 15 };
 const SHOVEL_REACH = 1.9;   // meters; the dragger's fists reach further, so it has to be dodged or hit first
@@ -527,7 +528,7 @@ export class Sim {
     });
     return p;
   }
-  removePlayer(id) { const p = this.byId(id); if (p) { this.drop(p); this.removeEnt(p); } }
+  removePlayer(id) { const p = this.byId(id); if (p) { if (p.grave) this.plots[p.grave.plot].friend = null; this.drop(p); this.removeEnt(p); } }
   setInput(id, inp) {
     const p = this.byId(id);
     if (!p) return;
@@ -549,6 +550,8 @@ export class Sim {
     const st = this.plotStatus(pl);
     return st.act === 'dig' || st.act === 'fill';
   }
+  // knocked out: see updatePlayer (Space to come round, a friend's shovel, or koTime)
+  knockOut(p) { p.ko = { t: this.time, n: 0 }; p.last && (p.last.sp = p.input.sp); }
   toRagdoll(p, extra) {
     p.choose = null; p.naming = null;
     p.digging = false; p.work = 0; p.workKey = ''; // a knock interrupts any work
@@ -619,6 +622,7 @@ export class Sim {
     for (const e of this.ents) {
       if (e === p || onTruck.has(e)) continue;
       if (e.z && e.z.mode !== 'down') continue; // on its feet: whack it first
+      if (e.belt) continue; // still riding in on the rollers
       if (e.kind === 'corpse' || ((e.kind === 'digger' || e.kind === 'zombie') && e.rag)) {
         if (this.holders(e)) continue; // somebody has them already
         const all = this.bodiesOf(e);
@@ -883,8 +887,46 @@ export class Sim {
     }
     return best;
   }
+  // a limp digger lying in this dug grave, if any (a friend, to be buried)
+  friendInPlot(plot) {
+    return this.ents.find((e) => e.kind === 'digger' && e.rag && !e.grave && (() => { const q = e.rag.bodies[0].position; return Math.abs(q.x - plot.x) < PLOT_HALF.x + 0.1 && Math.abs(q.z - plot.z) < PLOT_HALF.z + 0.1 && q.y < -0.25; })()) || null;
+  }
+  inGrave(p) { return !!this.plots.find((pl) => pl.active && !pl.buried && pl.depth >= 0.5 && this.friendInPlot(pl) === p); }
+  // Buried alive: the friend's ragdoll goes, they wait under the earth (out of the world) and dig their way out.
+  buryFriend(plot, p) {
+    for (const c of p.rag.constraints) this.world.removeConstraint(c);
+    for (const b of p.rag.bodies) this.world.removeBody(b);
+    this.releaseGrabsOn(new Set(p.rag.bodies));
+    p.rag = null; p.ko = null;
+    p.grave = { plot: plot.i, t: this.time };
+    p.body.position.set(plot.x, -1.6, plot.z); p.body.velocity.setZero();
+    plot.friend = p.id; plot.fill = 0;
+    this.setDepth(plot, 0);
+    this.emit('sfx', { name: 'bury', pos: [plot.x, 0, plot.z] });
+    this.emit('toast', { text: `${p.name} is six feet under! (not for long)`, pos: [plot.x, 2.2, plot.z], big: true });
+  }
+  updateGrave(p) {
+    const plot = this.plots[p.grave.plot], k = (this.time - p.grave.t) / TUNING.friendDigOut;
+    p.body.position.set(plot.x, -1.6, plot.z); p.body.velocity.setZero();
+    if (Math.floor(k * 8) !== Math.floor((k - STEP / TUNING.friendDigOut) * 8)) this.emit('sfx', { name: 'dig', pos: [plot.x, 0, plot.z] });
+    if (k < 1) return;
+    // out they come: the grave is left dug, they pop up beside it
+    p.grave = null; plot.friend = null;
+    this.setDepth(plot, PLOT_MAX_DEPTH);
+    p.body.position.set(plot.x, 0.3, plot.z + PLOT_HALF.z + 0.5); p.body.velocity.set(0, 5, 1.5);
+    this.world.addBody(p.body);
+    p.upT = this.time;
+    this.emit('puff', { pos: [plot.x, 0.4, plot.z], kind: 2 });
+    this.emit('sfx', { name: 'groan', pos: [plot.x, 0.5, plot.z] });
+    this.emit('toast', { text: `${p.name} clawed their way out!`, pos: [plot.x, 2.2, plot.z], big: true });
+  }
   plotStatus(plot) {
     if (plot.buried) return { act: null, hint: `Here lies ${plot.name}. R.I.P.` };
+    if (plot.friend) { const f = this.byId(plot.friend); return { act: null, hint: `${f ? f.name : 'Someone'} is down there, digging out` }; }
+    { // a friend lying limp in the hole: fill it in on them
+      const f = this.friendInPlot(plot);
+      if (f && plot.depth >= 0.5 && !this.coffinInPlot(plot)) return { act: 'fill', friend: f, hint: `Hold F to bury ${f.name} (they will dig out)` };
+    }
     const c = this.coffinInPlot(plot);
     if (c) {
       if (this.coffinUp(c) < 0.5) return { act: null, hint: 'The coffin is upside down! Flip it.' };
@@ -918,7 +960,7 @@ export class Sim {
     } else if (st.act === 'fill') {
       plot.fill += h / 2.5;
       if (this.time - plot.digSfx > 0.45) { plot.digSfx = this.time; this.emit('sfx', { name: 'dig', pos: [plot.x, 0, plot.z] }); }
-      if (plot.fill >= 1) { if (st.coffin) this.bury(plot, st.coffin); else this.buryItem(plot, st.item); }
+      if (plot.fill >= 1) { if (st.friend) this.buryFriend(plot, st.friend); else if (st.coffin) this.bury(plot, st.coffin); else this.buryItem(plot, st.item); }
     }
   }
   // The laying-to-rest checklist. Each missed item makes the grave restless: zombies go for restless graves first,
@@ -1277,6 +1319,11 @@ export class Sim {
     if (body.kind === 'item') return this.acceptItem(body);
     const tb = MORGUE.table;
     this.layOn(body, tb, this.bodiesOn(tb).filter((e) => e !== body).length);
+    // ... and from there back to the hatch: it rides in from the hearse on the rollers (rideIn)
+    body.belt = { t: this.time, dz: MORGUE.z1 + 0.5 - tb.z, xf: new Float32Array(NCREW * 7) };
+    body.bodies.forEach((b, i) => { const o = i * 7, xf = body.belt.xf; xf[o] = b.position.x; xf[o + 1] = b.position.y; xf[o + 2] = b.position.z; xf[o + 3] = b.quaternion.x; xf[o + 4] = b.quaternion.y; xf[o + 5] = b.quaternion.z; xf[o + 6] = b.quaternion.w; if (b.xfOff) { const d = b.quaternion.vmult(b.xfOff); xf[o] += d.x; xf[o + 1] += d.y; xf[o + 2] += d.z; } });
+    this.ghost(body, true);
+    this.rideIn(body);
     body.greeted = true;
     for (const n of this.notesOf(body)) this.removeEnt(n); // one note per body
     this.spawnNote(body, tb.x + tb.hx - 0.22, tb.top + 0.01, tb.z - tb.hz + 0.16, 0.12); // its note, at the front corner of the table
@@ -1431,15 +1478,28 @@ export class Sim {
   // A coffin on the belt: slides from the slot to the middle of the table in BELT_TIME, then lands as an ordinary coffin.
   updateBelt() {
     for (const c of this.ents) {
+      if (c.kind === 'corpse' && c.belt) { this.rideIn(c); continue; }
       if (c.kind !== 'coffin' || !c.belt) continue;
       const b = c.body, k = Math.min(1, (this.time - c.belt.t) / 2.4), S = MORGUE.stock;
-      b.position.set(S.x, S.top + COFFIN.hy + 0.03, c.belt.z0 + (c.belt.z1 - c.belt.z0) * k);
-      b.velocity.set(0, 0, k < 1 ? (c.belt.z1 - c.belt.z0) / 2.4 : 0);
+      b.position.set(c.belt.x0 + (c.belt.x1 - c.belt.x0) * k, S.top + COFFIN.hy + 0.03, S.z);
+      b.velocity.set(k < 1 ? (c.belt.x1 - c.belt.x0) / 2.4 : 0, 0, 0);
       if (k >= 1) {
         c.belt = null;
         b.type = CANNON.Body.DYNAMIC; b.mass = 25; b.updateMassProperties(); b.collisionFilterMask = ALL; b.velocity.setZero(); b.wakeUp();
         this.emit('sfx', { name: 'thud', pos: [S.x, S.top + 0.3, S.z] });
       }
+    }
+  }
+  // A body taken in at the hatch rides off the hearse on rollers onto the intake table (INTAKE_RIDE s), stiff as a
+  // board, then lies there as an ordinary body.
+  rideIn(e) {
+    const k = Math.min(1, (this.time - e.belt.t) / INTAKE_RIDE), ease = k * k * (3 - 2 * k), dz = e.belt.dz * (1 - ease);
+    e.bodies.forEach((b, i) => { this.bodyFromXf(b, e.belt.xf, i * 7); b.position.z += dz; b.velocity.set(0, 0, k < 1 ? -e.belt.dz / INTAKE_RIDE : 0); });
+    if (k >= 1) {
+      e.belt = null;
+      this.ghost(e, false);
+      const tb = MORGUE.table;
+      this.emit('sfx', { name: 'thud', pos: [tb.x, tb.top, tb.z] });
     }
   }
   // The coffin waiting on the stock table, if any.
@@ -1458,12 +1518,12 @@ export class Sim {
     const onTable = (q) => Math.abs(q.x - S.x) < S.hx + 0.3 && Math.abs(q.z - S.z) < S.hz + 0.3 && q.y > S.top - 0.3;
     if (this.ents.some((e) => (e.kind === 'digger' && onTable(this.feet(e))) || (e.kind === 'corpse' && onTable(e.bodies[0].position)))) return;
     this.coffinStock--;
-    if (quiet) { this.spawnCoffin(S.x, S.top + 0.02, S.z, Math.PI / 2); return; }
-    // it rides in on the belt: out of the slot in the south wall, across the rollers onto the table
-    const c = this.spawnCoffin(S.x, S.top + 0.03, MORGUE.z0 - 0.62, Math.PI / 2);
+    if (quiet) { this.spawnCoffin(S.x, S.top + 0.02, S.z, 0); return; }
+    // it rides in on the belt: out of the slot in the west wall, across the rollers onto the table
+    const x0 = MORGUE.x0 - 0.62, c = this.spawnCoffin(x0, S.top + 0.03, S.z, 0);
     c.body.type = CANNON.Body.KINEMATIC; c.body.collisionFilterMask = 0; c.body.updateMassProperties();
-    c.belt = { t: this.time, z0: MORGUE.z0 - 0.62, z1: S.z };
-    this.emit('sfx', { name: 'shutter', pos: [S.x, S.top + 0.3, MORGUE.z0] });
+    c.belt = { t: this.time, x0, x1: S.x };
+    this.emit('sfx', { name: 'shutter', pos: [MORGUE.x0, S.top + 0.3, S.z] });
     this.emit('toast', { text: 'A coffin rides in on the belt', pos: [S.x, S.top + 1.2, S.z] });
   }
   // The workbench in the carpenter's corner by the shed: E opens it, and the digger hammers a coffin together to the
@@ -1529,7 +1589,7 @@ export class Sim {
     {
       const S = MORGUE.stock, q = p.body.position;
       if (!this.stockCoffin() && insideMorgue(q.x, q.z) && Math.abs(q.x - S.x) < S.hx + 1 && Math.abs(q.z - S.z) < S.hz + 1.2)
-        return this.coffinStock > 0 ? 'A coffin is on its way, on the belt' : 'No coffins left: build one at the workshop (the doorway in the west wall)';
+        return this.coffinStock > 0 ? 'A coffin is on its way, on the belt' : 'No coffins left: build one in the workshop outside the south-west corner';
     }
     if (this.nearStation(p, MORGUE.desk)) {
       const reg = this.stationBody(p, MORGUE.desk);
@@ -1813,7 +1873,7 @@ export class Sim {
     const aggro = dog ? 6 : TUNING.aggro, keep = TUNING.giveUp, foe = z.target && z.target.p;
     let near = null, nd = Infinity;
     for (const d of this.ents) {
-      if (d.kind !== 'digger' || d.rag) continue;
+      if (d.kind !== 'digger' || d.rag || d.grave) continue;
       const dist = Math.hypot(d.body.position.x - q.x, d.body.position.z - q.z);
       if (dist < (d === foe ? keep : aggro) && dist < nd) { nd = dist; near = d; }
     }
@@ -1893,7 +1953,7 @@ export class Sim {
         } else if (p && !p.rag && dist < def.reach + 0.6) {
           const [k, up] = def.push || (dog ? [2.5, 2] : def.type === ZTYPE.dragger ? [8, 5.5] : [3.8, 3.2]), n = Math.max(dist, 0.01);
           this.toRagdoll(p, new CANNON.Vec3((dx / n) * k, up, (dz / n) * k));
-          p.autoUpT = this.time + TUNING.playerGetUp; // back on their feet in a couple of seconds
+          this.knockOut(p);
           if (this.rand() < BITE_INFECT) this.infect(p);
           this.emit('sfx', { name: dog ? 'bark' : 'bonk', pos: [tx, 1, tz] });
           this.emit('toast', { text: dog ? 'Chomp!' : k > 6 ? 'WHAM!' : 'Oof!', pos: [tx, 1.9, tz] });
@@ -2061,14 +2121,22 @@ export class Sim {
       const q = e.body.position, dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz);
       if (d < SHOVEL_REACH + 0.5 && (d < 0.8 || (dx * f.x + dz * f.z) / d > 0.2)) { this.stunCroc(e); hit.push(e); }
     }
-    // anyone else in the swing goes flying too (friends included: mind where you swing)
+    // anyone else in the swing goes flying too (friends included: mind where you swing); a friend lying knocked out is
+    // brought round by it at once
     for (const o of this.ents) {
-      if (o.kind !== 'digger' || o === p || o.rag) continue;
-      const q = o.body.position, dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz);
+      if (o.kind !== 'digger' || o === p || o.grave) continue;
+      const q = this.feet(o), dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz);
       if (d > SHOVEL_REACH || Math.abs(q.y - b.y) > 1.6 || (d > 0.6 && (dx * f.x + dz * f.z) / d < 0.3)) continue;
-      this.toRagdoll(o, new CANNON.Vec3(f.x * 3.2, 3, f.z * 3.2));
-      o.autoUpT = this.time + TUNING.playerGetUp;
-      this.emit('toast', { text: 'WHACK! Watch that shovel', pos: [q.x, 1.9, q.z] });
+      if (o.rag) {
+        if (!o.ko) continue;
+        o.ko = null; this.getUp(o);
+        this.emit('toast', { text: 'BONG! Wakey wakey', pos: [q.x, 1.9, q.z] });
+        this.emit('puff', { pos: [q.x, 1.2, q.z], kind: 1 });
+      } else {
+        this.toRagdoll(o, new CANNON.Vec3(f.x * 3.2, 3, f.z * 3.2));
+        this.knockOut(o);
+        this.emit('toast', { text: 'WHACK! Watch that shovel', pos: [q.x, 1.9, q.z] });
+      }
       hit.push(o);
     }
     if (hit.length) this.emit('sfx', { name: 'bonk', pos: [b.x, 1.2, b.z] });
@@ -2101,7 +2169,7 @@ export class Sim {
         if (!q || Math.abs(c.x - q.x) > 1.5 || Math.abs(c.z - q.z) > 1.5) continue;
         if (Math.hypot(c.x - q.x, c.z - q.z) > r + 0.25 || c.y < q.y - 0.3 || c.y > q.y + 2.0) continue;
         const pos = [q.x, 1.8, q.z];
-        if (o.kind === 'digger') { this.toRagdoll(o, new CANNON.Vec3(v.x * 0.5, 2.5, v.z * 0.5)); this.emit('toast', { text: 'BONK! Down you go', pos }); }
+        if (o.kind === 'digger') { this.toRagdoll(o, new CANNON.Vec3(v.x * 0.5, 2.5, v.z * 0.5)); this.knockOut(o); this.emit('toast', { text: 'BONK! Down you go', pos }); }
         else if (o.z) { o.z.stunT = this.time + ZOMBIE_STUN; this.emit('toast', { text: 'Seeing stars!', pos }); }
         else this.stunCroc(o);
         this.emit('sfx', { name: 'bonk', pos });
@@ -2166,13 +2234,19 @@ export class Sim {
     if (inp.fl !== last.fl) {
       last.fl = inp.fl;
       if (!p.rag) { this.toRagdoll(p); this.emit('sfx', { name: 'flop', pos: [p.body.position.x, 1, p.body.position.z] }); }
-      else if (this.time - p.ragT > 0.6) this.getUp(p);
+      else if (this.time - p.ragT > 0.6 && !p.ko) this.getUp(p); // knocked out: Space, a friend's shovel or time
     }
+    if (p.grave) { for (const k of ['g', 'th', 'fl', 'pk', 'us', 'wk', 'qk', 'sp']) last[k] = inp[k]; this.updateGrave(p); return; } // buried alive: nothing to do but dig
     if (p.rag) {
       last.g = inp.g; last.th = inp.th;
-      // gentle auto get-up so nobody stays a pancake forever (unless a friend is carrying them); a zombie's blow
-      // only floors you for a couple of seconds
-      if ((this.time - p.ragT > 7 || (p.autoUpT && this.time > p.autoUpT)) && !this.holders(p)) { p.autoUpT = 0; this.getUp(p); }
+      if (p.ko) { // knocked out: Space mashed fills the ring (koPresses), or wait koTime; not while a friend carries you
+        if ((inp.sp || 0) !== (last.sp || 0)) { last.sp = inp.sp; p.ko.n++; }
+        if ((p.ko.n >= TUNING.koPresses || this.time - p.ko.t > TUNING.koTime) && !this.holders(p) && !this.inGrave(p)) { p.ko = null; this.getUp(p); }
+        return;
+      }
+      // gentle auto get-up so nobody stays a pancake forever (unless a friend is carrying them, or they lie in a grave
+      // waiting to be buried)
+      if (this.time - p.ragT > 7 && !this.holders(p) && !this.inGrave(p)) this.getUp(p);
       return;
     }
     const prevYaw = p.yaw;
@@ -2328,7 +2402,7 @@ export class Sim {
       }
     }
     for (const pl of this.plots) {
-      if (pl.fill > 0 && !this.coffinInPlot(pl)) pl.fill = Math.max(0, pl.fill - h);
+      if (pl.fill > 0 && this.plotStatus(pl).act !== 'fill') pl.fill = Math.max(0, pl.fill - h); // nothing left in it to bury: the loose earth settles back
     }
     // a digger on its feet never shoots off: running is 6.2 m/s, a jump 5.8 up (a shove out of an overlap stays gentle)
     for (const e of this.ents) if (e.kind === 'digger' && !e.rag) {
@@ -2412,7 +2486,8 @@ export class Sim {
   }
 
   hintFor(p) {
-    if (p.rag) return this.holders(p) ? 'A friend is carrying you. Enjoy the ride.' : 'Press R to get up';
+    if (p.grave) return '';
+    if (p.rag) return this.holders(p) ? 'A friend is carrying you. Enjoy the ride.' : p.ko ? '' : this.inGrave(p) ? 'In a grave! Press R to climb out, or wait to be buried' : 'Press R to get up';
     if (p.grab && p.grab.ent.kind === 'item' && this.windowNear(p)) return this.morgueHint(p); // at a window: ring, wait, hand over
     if (p.grab && p.grab.ent.kind === 'item') return p.grab.ent.croc ? "It's thrashing! Hand it in at a window in the office, quick"
       : 'Hand it in at Lost & Found or Police! (office) · or bury it quietly for cash';
@@ -2504,8 +2579,8 @@ export class Sim {
       // digging, filling or a tenant digging out)
       plots: this.plots.map((p) => [+p.depth.toFixed(3), +p.fill.toFixed(3), p.buried ? 1 : 0, p.seed, p.name, p.unrest || 0,
         p.buried && p.candles ? CANDLES.findIndex((k) => k.id === p.candles.c) : -1, p.buried && p.candles ? p.candles.n : 0, p.active ? 1 : 0,
-        p.rising ? 2 : p.buried && p.item == null && !p.happy ? 1 : 0,
-        p.rising ? +p.rising.k.toFixed(2) : this.time - (p.workT || -9) < 0.3 ? +(p.fill > 0 ? p.fill : p.depth / PLOT_MAX_DEPTH).toFixed(2) : -1]),
+        p.rising || p.friend ? 2 : p.buried && p.item == null && !p.happy ? 1 : 0,
+        p.friend ? +Math.min(1, (this.time - (this.byId(p.friend)?.grave?.t ?? this.time)) / TUNING.friendDigOut).toFixed(2) : p.rising ? +p.rising.k.toFixed(2) : this.time - (p.workT || -9) < 0.3 ? +(p.fill > 0 ? p.fill : p.depth / PLOT_MAX_DEPTH).toFixed(2) : -1]),
       truck: [+this.truck.wheel.toFixed(3), this.truck.state === 'wait' ? 1 : 0],
       // night flag, seconds left in this half, day number, light (1 day .. 0 night), zombies on their feet
       // ... and the minute-to-sunset warning (1)
@@ -2523,6 +2598,8 @@ export class Sim {
         sw: this.swinging(e) || this.hammering(e) ? 1 : 0, hm: (e.digging && (e.tool === 'nail' || e.tool === 'repair')) || e.craft ? 1 : 0, qte: e.craft ? 1 : 0, hold: e.grab ? e.grab.ent.id : 0, busy: e.grab || e.charm >= 0 ? 1 : 0,
         cnd: e.candle != null ? [e.cc, e.cn, this.plots[e.candle].name] : null, // the candle choice: color index, count, whose grave
         inf: e.infected ? 1 : 0, // bitten and infected (shown only on that player's own screen)
+        ko: e.ko ? [+Math.min(1, e.ko.n / TUNING.koPresses).toFixed(2), Math.max(0, Math.ceil(TUNING.koTime - (this.time - e.ko.t)))] : null, // knocked out: the ring, seconds left
+        grave: e.grave ? Math.max(0, Math.ceil(TUNING.friendDigOut - (this.time - e.grave.t))) : 0, // buried alive: seconds to dig out
         mood: this.moodOf(e),   // the face they pull: 0 calm, 1 focused, 2 straining, 3 angry
         ch: e.charm ?? -1, chant: e.chant ? 1 : 0, // the charm in hand (index into RITES, -1 none), humming the blessing
         grip: e.grab && e.grab.ent.kind !== 'note' && !(e.grab.coffin && this.holders(e.grab.ent) > 1) ? +Math.max(0, e.grab.grip).toFixed(2) : -1, // two on a coffin: nothing to lose
