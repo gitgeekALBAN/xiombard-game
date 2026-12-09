@@ -72,7 +72,7 @@ export const MORGUE = {
   beltSlot: { z0: 6.85, z1: 9.35, y0: 0.42, y1: 1.18 },
   rack: { x: -12.86, z0: 9.85, dz: 0.58, y: 1.5 }, // the outfits on show by the dressing table (west wall)
   crate: { x: 12.3, z: 8.2, hx: 0.45, hy: 0.35, hz: 0.35 }, // nails and boards, in the office
-  fax: { x: 8.7, z: 11.5, y: 0.8 }, // the old fax on the clerk's desk: the delivery notes come in on it
+  fax: { x: 8.75, z: 11.62, y: 0.8 }, // the old fax on the clerk's desk: the delivery notes come in on it
   office: [ // clerk's desk and filing cabinets in the east end: furniture you bump into
     { c: [8.6, 0.4, 11.5], h: [0.85, 0.4, 0.4], kind: 'desk' },
     { c: [12.5, 0.75, 9.6], h: [0.3, 0.75, 0.45], kind: 'cabinet' },

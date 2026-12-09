@@ -575,7 +575,7 @@ function measure(now, dt) {
 // The count goes to the host (input qk/qv).
 const LANE_KEYS = [['KeyW', 'ArrowUp'], ['KeyA', 'ArrowLeft'], ['KeyS', 'ArrowDown'], ['KeyD', 'ArrowRight']];
 const LANE_DIR = [[0, -1], [-1, 0], [0, 1], [1, 0]], LANE_TXT = 'WASD';
-const QTE_TRAVEL = 1.3, QTE_WINDOW = 0.2, QTE_GOOD = 0.09; // seconds: a nail's flight, the window to hit it, a perfect hit
+const QTE_TRAVEL = 1.5, QTE_WINDOW = 0.24, QTE_GOOD = 0.1; // seconds: a nail's flight, the window to hit it, a perfect hit
 const QS = 400, QC = QS / 2, QR = 128; // the canvas, its middle, the ring the nails must be hit on
 let qte = null;
 window.__qte = () => qte; // scripted tests
@@ -691,11 +691,24 @@ function qteRing(g, now) {
   }
   // the ring the nails must be hit on, with a key on each side
   g.strokeStyle = 'rgba(240,200,120,0.55)'; g.lineWidth = 2; g.beginPath(); g.arc(QC, QC, QR, 0, Math.PI * 2); g.stroke();
+  // where a nail can be hit: a gold band along each path around the ring (the whole window, in pixels of flight)
+  const span = QTE_WINDOW / QTE_TRAVEL * (QC + 10 - QR), live = [false, false, false, false];
+  for (const n of qte.notes) if (n.state === 0 && Math.abs(n.t - now) < QTE_WINDOW) live[n.lane] = true;
+  const pulse = 0.5 + 0.5 * Math.sin(now * 18);
   LANE_DIR.forEach(([dx, dy], l) => {
-    const x = QC + dx * QR, y = QC + dy * QR, fl = now - qte.flash[l] < 0.2, wr = now - qte.wrong[l] < 0.2;
-    g.fillStyle = fl ? '#a9e07a' : wr ? '#e2584a' : 'rgba(18,13,26,0.85)'; g.strokeStyle = '#f0c060'; g.lineWidth = 2;
-    g.beginPath(); g.roundRect(x - 17, y - 17, 34, 34, 6); g.fill(); g.stroke();
-    g.fillStyle = fl || wr ? '#120d1a' : '#f0c060'; g.font = 'bold 18px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(LANE_TXT[l], x, y + 1);
+    const a = QR - span, b = QR + span, w = 16;
+    g.fillStyle = live[l] ? `rgba(255,214,90,${0.32 + 0.2 * pulse})` : 'rgba(240,200,120,0.1)';
+    if (dx) g.fillRect(QC + dx * (dx > 0 ? a : b), QC - w, b - a, 2 * w); else g.fillRect(QC - w, QC + dy * (dy > 0 ? a : b), 2 * w, b - a);
+  });
+  LANE_DIR.forEach(([dx, dy], l) => {
+    const x = QC + dx * QR, y = QC + dy * QR, fl = now - qte.flash[l] < 0.2, wr = now - qte.wrong[l] < 0.2, on = live[l] && !fl && !wr;
+    g.save();
+    if (on) { g.shadowColor = '#ffd65a'; g.shadowBlur = 14 + 10 * pulse; }
+    g.fillStyle = fl ? '#a9e07a' : wr ? '#e2584a' : on ? '#ffd65a' : 'rgba(18,13,26,0.85)'; g.strokeStyle = '#f0c060'; g.lineWidth = 2;
+    const sz = on ? 20 : 17;
+    g.beginPath(); g.roundRect(x - sz, y - sz, sz * 2, sz * 2, 6); g.fill(); g.stroke();
+    g.restore();
+    g.fillStyle = fl || wr || on ? '#120d1a' : '#f0c060'; g.font = `bold ${on ? 21 : 18}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(LANE_TXT[l], x, y + 1);
   });
   // the nails, flying in along their four paths from the edge to the ring
   for (const n of qte.notes) {
@@ -703,9 +716,11 @@ function qteRing(g, now) {
     if (k < 0 || (n.state !== 0 && now - n.at > 0.25)) continue;
     const [dx, dy] = LANE_DIR[n.lane], r = QC + 10 - (QC + 10 - QR) * Math.min(1.25, k);
     const x = QC + dx * r, y = QC + dy * r;
+    const hot = n.state === 0 && Math.abs(n.t - now) < QTE_WINDOW; // in the zone: hit it now
     g.save(); g.translate(x, y); g.rotate(Math.atan2(-dy, -dx));
+    if (hot) { g.scale(1.3, 1.3); g.shadowColor = '#ffd65a'; g.shadowBlur = 16; }
     g.globalAlpha = n.state === 0 ? 1 : 1 - (now - n.at) / 0.25;
-    g.fillStyle = n.state === 1 ? '#a9e07a' : n.state === 3 ? '#e3c27a' : n.state === 2 ? '#e2584a' : '#d6d8e2';
+    g.fillStyle = n.state === 1 ? '#a9e07a' : n.state === 3 ? '#e3c27a' : n.state === 2 ? '#e2584a' : hot ? '#ffd65a' : '#d6d8e2';
     g.strokeStyle = '#120d1a'; g.lineWidth = 2;
     g.beginPath(); g.moveTo(-14, -9); g.lineTo(-10, -9); g.lineTo(-10, -3); g.lineTo(12, -2); g.lineTo(18, 0); g.lineTo(12, 2); g.lineTo(-10, 3); g.lineTo(-10, 9); g.lineTo(-14, 9); g.closePath(); g.fill(); g.stroke(); // a nail, point first
     g.restore();

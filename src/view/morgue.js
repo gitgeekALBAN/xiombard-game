@@ -65,8 +65,14 @@ export function buildMorgue(scene, batch) {
   w(G.box, slab, M([tb.x, tb.top - 0.05, tb.z], [0, 0, 0], [tb.hx * 2, 0.1, tb.hz * 2]), 0.016);
   legs(tb, tb.top - 0.1);
   // rollers across it and on through the hatch: the body rides in off the hearse (acceptBody)
-  for (let i = 0; i < 7; i++) w(G.cyl6, MAT.iron, M([tb.x, tb.top + 0.01, tb.z - tb.hz + 0.06 + i * 0.22], [0, 0, Math.PI / 2], [0.03, tb.hx * 2 - 0.2, 0.03]), 0);
-  w(G.box, MAT.iron, M([tb.x, Mg.hatchSill + 0.02, Mg.z1], [0, 0, 0], [tb.hx * 2 - 0.2, 0.04, 0.5]), 0); // a roller plate over the sill
+  // (one solid rubber belt from the table up over the sill, with a drum at each end: thin rollers shimmered)
+  {
+    const rub = spec('#2b2433'), bw = tb.hx * 2 - 0.3, z0 = tb.z - tb.hz + 0.05, z1 = tb.z + tb.hz, zs = Mg.z1 + 0.3, ys = Mg.hatchSill + 0.025;
+    w(G.box, rub, M([tb.x, tb.top + 0.006, (z0 + z1) / 2], [0, 0, 0], [bw, 0.024, z1 - z0]), 0.008);
+    const len = Math.hypot(zs - z1, ys - tb.top), ang = Math.atan2(ys - tb.top - 0.006, zs - z1);
+    w(G.box, rub, M([tb.x, (tb.top + 0.006 + ys) / 2, (z1 + zs) / 2], [-ang, 0, 0], [bw, 0.024, len]), 0.008);
+    for (const z of [z0, z1]) w(G.cyl6, MAT.iron, M([tb.x, tb.top + 0.004, z], [0, 0, Math.PI / 2], [0.03, bw + 0.08, 0.03]), 0);
+  }
   // 2 registry: a long clerk's counter with a panelled front; the ledger, an inkwell and a quill at the back edge
   const dk = Mg.desk;
   w(G.box, MAT.board, M([dk.x, dk.top - 0.04, dk.z], [0, 0, 0], [dk.hx * 2 + 0.1, 0.08, dk.hz * 2 + 0.08]), 0.016);
@@ -166,7 +172,8 @@ export function buildMorgue(scene, batch) {
   const sk = Mg.stock, bs = Mg.beltSlot, bw = bs.z1 - bs.z0, bc = (bs.z0 + bs.z1) / 2;
   w(G.box, MAT.woodDark, M([sk.x, sk.top - 0.06, sk.z], [0, 0, 0], [sk.hx * 2, 0.08, sk.hz * 2]), 0.016);
   legs(sk, sk.top - 0.1, MAT.woodDark, 0.1);
-  for (let i = 0; i < 9; i++) w(G.cyl6, MAT.iron, M([sk.x - sk.hx + 0.08 + i * ((sk.hx * 2 - 0.16) / 8), sk.top - 0.005, sk.z], [Math.PI / 2, 0, 0], [0.035, sk.hz * 2 - 0.1, 0.035]), 0); // rollers
+  w(G.box, spec('#2b2433'), M([sk.x - 0.15, sk.top - 0.008, sk.z], [0, 0, 0], [sk.hx * 2 + 0.3, 0.024, sk.hz * 2 - 0.14]), 0.008); // a rubber belt across it, out of the slot
+  for (const dx of [-1, 1]) w(G.cyl6, MAT.iron, M([sk.x + dx * (sk.hx - 0.04), sk.top - 0.01, sk.z], [Math.PI / 2, 0, 0], [0.035, sk.hz * 2 - 0.06, 0.035]), 0); // its drums
   for (const sz of [-1, 1]) w(G.box, MAT.iron, M([sk.x, sk.top + 0.03, sk.z + sz * (sk.hz - 0.02)], [0, 0, 0], [sk.hx * 2, 0.08, 0.04]), 0); // side rails
   for (let i = 0; i < 7; i++) w(G.box, spec('#140f1c'), M([Mg.x0 + 0.02, (bs.y0 + bs.y1) / 2, bs.z0 + 0.21 + i * ((bw - 0.42) / 6)], [(i % 2 ? 1 : -1) * 0.04, 0, 0], [0.02, bs.y1 - bs.y0, bw / 7 - 0.02]), 0); // rubber flaps
   w(G.box, MAT.board, M([Mg.x0, bs.y1 + 0.06, bc], [0, 0, 0], [0.3, 0.12, bw + 0.3]), 0.012); // the slot's frame
@@ -357,29 +364,34 @@ export function buildMorgue(scene, batch) {
     scene.add(portal, shutter, plate);
     return { k, portal, clerk, shutter, card: cd, open: 0, state: 0, mood: -1 };
   });
-  // The old fax on the clerk's desk, built crooked like everything else here: a tall leaning body with a slanted top, a
-  // handset on its cradle with a curly cord, a crank on the side, a paper roll behind and a sheet curling out of the
-  // front, and a little antenna that twists up into a spiral.
+  // The old fax on the clerk's desk, a crooked plum box on little brass feet: a rotary dial and a handset on its cradle
+  // on top, a paper roll at the back feeding into it, a brass gramophone horn curling up behind (it shrieks when a note
+  // comes in), a slot in the front and a wire tray the note creeps out onto (printOut in the sim), a red lamp.
   {
-    const F = Mg.fax, R2 = rng(4242), body = spec('#3a2f4a', { rim: 1.1 }), trim = spec('#b9a27a'), ivory = spec('#e9dcbc'), dark = spec('#17121f');
+    const F = Mg.fax, body = spec('#3b2a48', { rim: 1.1 }), brass = spec('#c9a24a', { rim: 1.4 }), ivory = spec('#ece2c6'), dark = spec('#1a1424');
     const fx = (x, y, z, rot, sc, mat, geo = G.box, o = 0.01) => w(geo, mat, M([F.x + x, F.y + y, F.z + z], rot, sc), o);
-    fx(0, 0.16, 0, [0, 0.12, -0.05], [0.46, 0.32, 0.36], body, G.box, 0.012); // the body, leaning
-    fx(0.02, 0.35, -0.02, [-0.35, 0.12, -0.05], [0.44, 0.06, 0.3], body, G.box, 0.012); // the slanted top
-    fx(0.05, 0.37, -0.03, [-0.35, 0.12, -0.05], [0.22, 0.02, 0.14], trim); // the keypad plate
-    for (let i = 0; i < 9; i++) fx(-0.03 + (i % 3) * 0.06, 0.39 - Math.floor(i / 3) * 0.02, 0.01 - Math.floor(i / 3) * 0.045, [-0.35, 0, 0], [0.035, 0.015, 0.03], ivory, G.box, 0); // keys
-    fx(-0.13, 0.42, 0.05, [-0.2, 0.12, 0.25], [0.32, 0.06, 0.07], dark, G.box, 0.01); // the handset on its cradle
-    for (const s of [-1, 1]) fx(-0.13 + s * 0.15, 0.43, 0.05, [0, 0, 0], 0.05, dark, G.sph, 0.008);
-    for (let i = 0; i < 7; i++) fx(-0.24 - i * 0.035, 0.36 - i * 0.04, 0.06 + Math.sin(i * 1.7) * 0.03, [0, 0, 0], 0.022, dark, G.sph, 0); // the curly cord
-    fx(0.25, 0.18, 0, [0, 0, Math.PI / 2], [0.04, 0.08, 0.04], trim, G.cyl6, 0.008); // the crank's axle
-    fx(0.3, 0.12, 0, [0, 0, 0.5], [0.025, 0.16, 0.025], trim, G.box, 0.008); // the crank
-    fx(0.34, 0.06, 0, [0, 0, 0], 0.035, dark, G.sph, 0.006); // its knob
-    fx(0, 0.28, 0.2, [0, 0, Math.PI / 2], [0.07, 0.42, 0.07], ivory, G.cyl6, 0.01); // the paper roll behind
-    fx(0, 0.1, -0.24, [0.5, 0.1, 0], [0.3, 0.01, 0.22], ivory, G.box, 0.006); // a sheet curling out of the front
-    fx(0, 0.0, -0.36, [1.2, 0.1, 0], [0.3, 0.01, 0.14], ivory, G.box, 0.006);
-    fx(0.18, 0.5, 0.12, [0, 0, -0.25], [0.012, 0.3, 0.012], trim, G.box, 0); // the antenna, then its spiral
-    for (let i = 0; i < 9; i++) { const a = i * 0.9, r = 0.06 - i * 0.005; fx(0.22 + Math.cos(a) * r, 0.66 + i * 0.012, 0.12 + Math.sin(a) * r, [0, 0, 0], 0.012, trim, G.sph, 0); }
-    fx(-0.2, 0.33, -0.17, [0, 0, 0], 0.02, spec('#e2584a', { rim: 2 }), G.sph, 0); // a red lamp
-    void R2;
+    const lean = 0.035;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) fx(sx * 0.2, 0.025, sz * 0.12, [0, 0, 0], 0.03, brass, G.sph, 0); // feet
+    fx(0, 0.045, 0, [0, 0, lean], [0.52, 0.03, 0.36], brass, G.box, 0.008); // the brass band at the foot
+    fx(0, 0.175, 0, [0, 0, lean], [0.5, 0.24, 0.34], body, G.box, 0.014); // the body
+    fx(-0.005, 0.315, 0.01, [-0.18, 0, lean], [0.48, 0.05, 0.36], body, G.box, 0.012); // the lid, sloping to the front
+    fx(0, 0.12, -0.172, [0, 0, lean], [0.38, 0.03, 0.012], dark, G.box, 0); // the slot the note comes out of
+    fx(0, 0.006, -0.3, [0, 0, 0], [0.38, 0.012, 0.26], brass, G.box, 0.006); // the tray on the desk
+    fx(0, 0.025, -0.425, [0, 0, 0], [0.38, 0.04, 0.012], brass, G.box, 0); // its lip
+    fx(-0.13, 0.35, -0.05, [-0.18, 0, 0], [0.075, 0.016, 0.075], brass, G.cyl6, 0.006); // the dial
+    fx(-0.13, 0.36, -0.05, [-0.18, 0, 0], [0.028, 0.016, 0.028], dark, G.cyl6, 0);
+    for (const x of [0.04, 0.2]) fx(x, 0.375, 0.03, [0, 0, 0], [0.012, 0.07, 0.012], brass, G.cyl6, 0); // the cradle's forks
+    fx(0.12, 0.415, 0.03, [0, 0, 0.04], [0.27, 0.04, 0.055], dark, G.box, 0.008); // the handset
+    for (const x of [0, 0.24]) fx(x, 0.4, 0.03, [0, 0, 0], [0.045, 0.035, 0.045], dark, G.cyl6, 0.006);
+    fx(0, 0.31, 0.225, [0, 0, Math.PI / 2], [0.065, 0.4, 0.065], ivory, G.cyl6, 0.008); // the paper roll at the back
+    for (const sx of [-1, 1]) fx(sx * 0.215, 0.26, 0.21, [0, 0, 0], [0.025, 0.13, 0.03], brass, G.box, 0); // its brackets
+    fx(0, 0.35, 0.165, [-0.75, 0, 0], [0.34, 0.006, 0.11], ivory, G.box, 0); // the paper feeding in
+    fx(-0.2, 0.44, 0.14, [0.1, 0, 0], [0.022, 0.21, 0.022], brass, G.cyl6, 0); // the horn's neck, up from the lid
+    fx(-0.2, 0.62, 0.105, [Math.PI - 0.5, 0, 0], [0.13, 0.2, 0.13], brass, G.cone6, 0.01); // its bell, open to the clerk
+    fx(-0.2, 0.7115, 0.0552, [Math.PI - 0.5, 0, 0], [0.105, 0.006, 0.105], dark, G.cyl6, 0); // the dark mouth, inside a brass rim
+    fx(0.19, 0.33, -0.12, [0, 0, 0], 0.025, spec('#e2584a', { rim: 2 }), G.sph, 0); // the red lamp
+    fx(0.27, 0.18, 0, [0, 0, Math.PI / 2], [0.03, 0.05, 0.03], brass, G.cyl6, 0); // a crank on the side
+    fx(0.3, 0.13, 0, [0, 0, 0], [0.02, 0.11, 0.02], brass, G.box, 0);
   }
   // The jobs board: a school chalkboard on the south wall beside the door, the day's jobs written in chalk (drawn into a
   // canvas at runtime, with a little jitter and smudge so it reads as chalk), in a wooden frame with a chalk tray.

@@ -9,7 +9,9 @@ drawn). The morgue is a long office with work stations, and the laying-to-rest c
 in at the hatch onto the intake table (E, only onto a clear table) → its **delivery note** comes with it: a physical
 card (`note` entity) with the name, the outfit, the charm for the blessing and the candles: it comes in on the **old fax**
 on the clerk's desk (`MORGUE.fax`; E there starts the same W A S D timing game over a curl of paper, every hit prints a
-line, 4 of 6 and the note slides out onto the desk, a miss a smudge, too few a paper jam: `faxQueue`, `openFax`/`finishFax`); pick it up to read it, carry
+line, 4 of 6 and the note creeps out of the slot in jerks onto the brass tray (`printOut`), a miss a smudge, too few a paper
+jam: `faxQueue`, `openFax`/`finishFax`; the fax itself is a crooked plum box with a dial, a handset, a paper roll and a
+brass gramophone horn); pick it up to read it, carry
 it, put it anywhere → lay the body on the registry desk, E offers four names that look alike (`similarNames` in
 `rng.js`: 1-4 or a tap; hold F to write it again) and the one picked goes on a **toe tag** at the right foot (a sprite with
 the name as written, right or wrong: `toeTag` in `view.js`) → on the dressing table, E opens the
@@ -17,7 +19,8 @@ outfit choice (keys 1-5 or tap; hold F to change later) → on the **chapel** bi
 the wheel / keys 1-4 / a tap pick one, E hums the blessing for 3 s (`RITES`: four made-up charms — never real religious
 symbols) → lay it in a coffin on the stock table (coffins are built at the **workbench** in the carpenter's corner by the
 shed: E opens a timing game over a blueprint of a coffin: nails fly in from four sides, W A S D (or the arrows, or a tap on
-that side) as each crosses the ring; every hit nails a board onto the drawing, a miss leaves a red crack; 6 of 8 builds
+that side) as each crosses the ring; a gold band on each path shows where a hit counts, and a nail in it glows with
+its key; every hit nails a board onto the drawing, a miss leaves a red crack; 5 of 8 builds
 one; it waits its turn (`coffinStock`, shown in the task list) and rides in on a belt through a slot in the
 south wall onto the stock table when the table is clear (`updateBelt`; the workshop is reached through an open doorway in
 the morgue's west wall, `MORGUE.workshopDoor`, the bench under a lean-to outside it); the run starts with 2 in stock and 1 on the table: `openBench`/`finishBench` in the sim, `startQte` in
@@ -176,8 +179,12 @@ Live: https://gitgeekalban.github.io/xiombard-game/
 - `src/shared/` — data both sides need: `crew.js` (the digging crew: looks, six-part rig, pose, ragdoll shapes), `corpses.js` (the dead: a look generated from the seed, same rig), `zombies.js` (night visitors: walkers, the knuckle-dragger, zombie dogs and six odd ones — Bloat, Longshanks, Stack, Granny, Headless, Barrel — all on the same six parts), `layout.js` (level, colliders, decor, the morgue, outfits, fence sections, traps), `rng.js`.
 - `src/shaders/` — `toon.js` (cartoon lighting + inverted-hull outlines + lantern pools), `paint-env.js` (the static yard: one painted mesh), `paint-props.js` (coffins and their lids, headstones, truck: planks, iron, carvings, nail heads and lettering as paint), `paint-plants.js` (all vegetation: one material, fifteen painted kinds, wind in the vertex shader), `sky.js` (gradient, moon, sun, stars, brushed streaks and three rows of cumulus painted on a cylinder around the viewer), `ground.js` (lawn of brushed grass clumps, clover, footpaths with pebbles and prints, rutted road with puddles, dug earth, soil walls of graves), `noise.glsl.js`.
 - `src/audio.js` — procedural WebAudio SFX and music, no audio files. The music is a waltz written for the game ("The
-  Undertaker's Waltz", D minor, 3/4): a music box over a plucked oom-pah-pah by day, slower on a hollow organ over a
-  drone by night, quickening through the last minute before sunset; its own volume slider in the settings.
+  Undertaker's Waltz", D minor, 3/4, 32 bars with a turn to F major in the middle): a music box over a soft plucked
+  bass and harp-like pah-pahs by day, slower on a hollow organ behind a dark filter over a chord pad and a drone by
+  night, all through one bus with a lowpass and a generated hall; day and night are balanced to the same ear-weighted
+  loudness (`musicProbe` renders either offline and measures it); quickening through the last minute before sunset;
+  its own volume slider in the settings. The intake table carries a solid rubber belt up to the hatch, and the stock
+  table one out of its slot (thin rollers shimmered).
 - `src/ui.js` + the `.gq` styles in `index.html` — the game's interface kit (decided 2026-11-23, after the team's
   reference screenshots): dark ink panels with a thin gold frame, a hairline inside and corner marks, the menu's serif,
   cream text, gold for values. Nothing slides or pops; things appear. It holds the **task list** (top left, vertical:

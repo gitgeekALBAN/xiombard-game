@@ -41,6 +41,7 @@ const WINDOW_OPEN = 20;     // seconds a hand-in window stays open (counted agai
 const ZOMBIE_STUN = 4;      // seconds a zombie sees stars after being hit with something thrown
 const CHANT_TIME = 3.2;
 const INTAKE_RIDE = 1.6; // seconds a body takes to ride in off the hearse onto the intake table
+const FAX_PRINT = 2.2, FAX_SLOT = [-0.06, 0.12], FAX_OUT = [-0.3, 0.03]; // the note creeping out: seconds, [z, y] from the fax's middle
 // all of the day's bodies laid to rest pays a little cash (supplies come only with the morning hearse, see TUNING)
 const DAY_REWARD = { cash: 15 };
 const SHOVEL_REACH = 1.9;   // meters; the dragger's fists reach further, so it has to be dodged or hit first
@@ -1482,6 +1483,7 @@ export class Sim {
   updateBelt() {
     for (const c of this.ents) {
       if (c.kind === 'corpse' && c.belt) { this.rideIn(c); continue; }
+      if (c.kind === 'note' && c.print) { this.printOut(c); continue; }
       if (c.kind !== 'coffin' || !c.belt) continue;
       const b = c.body, k = Math.min(1, (this.time - c.belt.t) / 2.4), S = MORGUE.stock;
       b.position.set(c.belt.x0 + (c.belt.x1 - c.belt.x0) * k, S.top + COFFIN.hy + 0.03, S.z);
@@ -1572,12 +1574,26 @@ export class Sim {
     if (!body) return;
     if (hits >= TUNING.faxHits) {
       this.faxQueue = this.faxQueue.filter((id) => id !== body.id);
-      this.spawnNote(body, F.x - 0.5, F.y + 0.01, F.z - 0.12, 0.15); // out of the tray, onto the desk
+      // it comes out of the slot in the fax's front a little at a time, down onto the tray (printOut)
+      const n = this.spawnNote(body, F.x, F.y + FAX_SLOT[1] - NOTE.hy, F.z + FAX_SLOT[0], 0), b = n.body;
+      b.type = CANNON.Body.KINEMATIC; b.collisionFilterMask = 0; b.updateMassProperties(); b.grabR = -9;
+      n.print = { t: this.time };
       this.emit('sfx', { name: 'faxPrint', pos });
       this.emit('toast', { text: `A delivery note for ${body.name}`, pos, big: true });
     } else {
       this.emit('sfx', { name: 'thud', pos });
       this.emit('toast', { text: 'PAPER JAM! Try again', pos });
+    }
+  }
+  // the printed note creeping out of the fax: in jerks, like a print head line by line, then it drops onto the tray
+  printOut(e) {
+    const F = MORGUE.fax, raw = Math.min(1, (this.time - e.print.t) / FAX_PRINT), k = Math.min(1, raw + 0.035 * Math.sin(raw * Math.PI * 14)), b = e.body;
+    b.position.set(F.x, F.y + FAX_SLOT[1] + (FAX_OUT[1] - FAX_SLOT[1]) * k, F.z + FAX_SLOT[0] + (FAX_OUT[0] - FAX_SLOT[0]) * k);
+    b.quaternion.setFromEuler(-0.4 * (1 - k), 0, 0);
+    b.velocity.setZero();
+    if (raw >= 1) {
+      e.print = null;
+      b.type = CANNON.Body.DYNAMIC; b.mass = 0.3; b.updateMassProperties(); b.collisionFilterMask = ALL; b.grabR = 0.18; b.wakeUp();
     }
   }
   checkFax(p) { if (p.fax && !this.atFax(p)) p.fax = null; }

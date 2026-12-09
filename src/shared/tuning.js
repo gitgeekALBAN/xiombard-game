@@ -61,8 +61,8 @@ export const TUNING = {
   // --- coffins: built at the workbench by the shed (a timing game), kept in the stockroom ---
   coffinStock: 2,         // coffins in the stockroom at the start of the run (one more lies on the stock table)
   craftNotes: 8,          // beats in one go at the workbench
-  craftHits: 6,           // ... hit in time to finish a coffin
-  craftBeat: 0.6,         // seconds between beats
+  craftHits: 5,           // ... hit in time to finish a coffin
+  craftBeat: 0.75,        // seconds between beats
   // --- the fax in the office: every body's delivery note comes in on it (a timing game too) ---
   faxNotes: 6,            // beats: one printed line each
   faxHits: 4,             // ... hit in time to get a readable note
