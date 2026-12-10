@@ -265,3 +265,16 @@ export const PATHS = [
   [-10.5, 0.4, 8.5, 0.4], // walkway between the two rows
   [0, 4.8, 0, -6.5], // to the back lantern and the old stones
 ];
+
+// A line of a delivery note the fax lost the signal on is smeared over part of it: which letters, the same for every
+// copy of the note and on every screen (from the body's seed and the line: 0 the name, 1 the dress, 2 the charm, 3 the
+// candles). Returns [first, end) character indices: 40-65% of the line.
+export function blotSpan(text, seed, line) {
+  const n = text.length;
+  if (n < 3) return [0, n];
+  let h = (Math.imul((seed | 0) ^ 0x9e3779b9, 2654435761) + Math.imul(line + 1, 40503)) >>> 0;
+  const len = Math.max(2, Math.round(n * (0.4 + (h % 100) / 400)));
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  const a = h % (n - len + 1);
+  return [a, a + len];
+}

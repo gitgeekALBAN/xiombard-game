@@ -6,7 +6,7 @@ import { lampsOn, toon, LIGHTING_C, day3 } from '../shaders/toon.js';
 import { part } from './models/common.js';
 import { PAL } from './palette.js';
 import { rng } from '../shared/rng.js';
-import { MORGUE, OUTFITS, RITES, morgueBoxes, TRAPS, FENCE_SECTIONS, FENCE_HP, fenceSectionAt } from '../shared/layout.js';
+import { MORGUE, ROAD_Z, OUTFITS, RITES, morgueBoxes, TRAPS, FENCE_SECTIONS, FENCE_HP, fenceSectionAt } from '../shared/layout.js';
 import { drawCharm } from './models/charms.js';
 import { buildClerk } from './clerks.js';
 import { buildShafts } from './shafts.js';
@@ -72,6 +72,12 @@ export function buildMorgue(scene, batch) {
     const len = Math.hypot(zs - z1, ys - tb.top), ang = Math.atan2(ys - tb.top - 0.006, zs - z1);
     w(G.box, rub, M([tb.x, (tb.top + 0.006 + ys) / 2, (z1 + zs) / 2], [-ang, 0, 0], [bw, 0.024, len]), 0.008);
     for (const z of [z0, z1]) w(G.cyl6, MAT.iron, M([tb.x, tb.top + 0.004, z], [0, 0, Math.PI / 2], [0.03, bw + 0.08, 0.03]), 0);
+    // and on outside, level with the hearse's floor, right up to its side door: the bodies ride out of the dark
+    const ze = ROAD_Z - 1.15;
+    w(G.box, rub, M([tb.x, ys, (zs + ze) / 2], [0, 0, 0], [bw, 0.024, ze - zs]), 0.008);
+    for (const sx of [-1, 1]) w(G.box, MAT.iron, M([tb.x + sx * (bw / 2 + 0.04), ys - 0.03, (zs + ze) / 2], [0, 0, 0], [0.05, 0.1, ze - zs]), 0.006); // its side rails
+    for (const z of [zs + 0.1, ze - 0.12]) for (const sx of [-1, 1]) w(G.box, MAT.iron, M([tb.x + sx * (bw / 2 + 0.04), ys / 2, z], [0, 0, R.range(-0.04, 0.04)], [0.06, ys, 0.06]), 0.008); // legs
+    w(G.cyl6, MAT.iron, M([tb.x, ys - 0.004, ze], [0, 0, Math.PI / 2], [0.035, bw + 0.08, 0.035]), 0); // the far drum
   }
   // 2 registry: a long clerk's counter with a panelled front; the ledger, an inkwell and a quill at the back edge
   const dk = Mg.desk;

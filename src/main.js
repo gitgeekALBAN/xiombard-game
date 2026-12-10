@@ -4,7 +4,8 @@ import { hostRoom, joinRoom, routeOf, joinLobby } from './net.js';
 import { unlockAudio, setVolume, sfx, startMusic, setMusicVolume, setMusicMood } from './audio.js';
 import { createUI } from './ui.js';
 import { touch, initTouch, isTouchDevice, canTouch, setTouchMode, goLandscape } from './touch.js';
-import { OUTFITS, RITES, CANDLES, MAX_CANDLES } from './shared/layout.js';
+import { OUTFITS, RITES, CANDLES, MAX_CANDLES, blotSpan } from './shared/layout.js';
+import { smear } from './view/models/note.js';
 import { drawCharm } from './view/models/charms.js';
 import { createBots } from './sim/bots.js';
 import { warmUp } from './view/warmup.js';
@@ -312,11 +313,18 @@ function renderCard(me) {
   if (!c) return;
   const li = (ok, text, bad) => `<li class="${ok ? 'ok' : bad ? 'bad' : ''}">${text}</li>`;
   const closed = c.stage === 'closed' || c.stage === 'nailed', dressed = c.outfit !== 'Plain shroud';
-  el.innerHTML = `<h3>DELIVERY NOTE</h3><div class="who">${escapeHtml(c.name)}</div><div>wants: ${escapeHtml(c.suit.toLowerCase())}</div>`
-    + `<div>blessing: ${escapeHtml(c.rite)} · candles: ${escapeHtml(c.cand)}</div><ul>`
-    + li(c.tagOk, c.tag ? `toe tag: ${escapeHtml(c.tag)}` : 'registry desk: the toe tag', c.tag && !c.tagOk)
-    + li(c.suitOk, dressed ? `wearing: ${escapeHtml(c.outfit.toLowerCase())}` : 'dress at the dressing table', dressed && !c.suitOk)
-    + li(c.riteOk, c.blessed ? `blessed with the ${escapeHtml(c.blessed)}` : 'bless them at the chapel', c.blessed && !c.riteOk)
+  // a line the fax smeared (c.blot) shows the same letters smeared as on the card itself (blotSpan)
+  const bl = (text, line) => {
+    if (!(c.blot & (1 << line))) return escapeHtml(text);
+    const [a, b] = blotSpan(text, c.seed || 0, line);
+    return escapeHtml(text.slice(0, a)) + `<span class="blot">${escapeHtml(text.slice(a, b))}</span>` + escapeHtml(text.slice(b));
+  };
+  el.innerHTML = `<h3>DELIVERY NOTE</h3><div class="who">${bl(c.name, 0)}</div><div>wants: ${bl(c.suit.toLowerCase(), 1)}</div>`
+    + `<div>blessing: ${bl(c.rite, 2)} · candles: ${bl(c.cand, 3)}</div><ul>`
+    // a smeared line gives no tick or cross: the crew has to guess what it said
+    + li(!(c.blot & 1) && c.tagOk, c.tag ? `toe tag: ${escapeHtml(c.tag)}` : 'registry desk: the toe tag', !(c.blot & 1) && c.tag && !c.tagOk)
+    + li(!(c.blot & 2) && c.suitOk, dressed ? `wearing: ${escapeHtml(c.outfit.toLowerCase())}` : 'dress at the dressing table', !(c.blot & 2) && dressed && !c.suitOk)
+    + li(!(c.blot & 4) && c.riteOk, c.blessed ? `blessed with the ${escapeHtml(c.blessed)}` : 'bless them at the chapel', !(c.blot & 4) && c.blessed && !c.riteOk)
     + li(c.stage === 'coffin' || closed, 'in a coffin') + li(closed, 'lid closed') + li(c.stage === 'nailed', 'nailed shut (a bad grave digs out slower)')
     + li(false, 'buried, then candles at the headstone') + '</ul>'
     + (live ? '' : `<span class="pinned">the last note you saw · ${touch.active ? 'NOTE' : 'N'} to put it away</span>`);
@@ -586,13 +594,14 @@ function startQte(fax = null) {
   for (let i = 0; i < N; i++) { let lane = Math.floor(Math.random() * 4); if (lane === last) lane = (lane + 1 + Math.floor(Math.random() * 3)) % 4; last = lane; notes.push({ lane, t: t0 + i * beat, state: 0, at: 0 }); }
   qte = { fax, need: fax ? TUNING.faxHits : TUNING.craftHits, n: N, notes, hits: 0, boards: [], sent: false, done: 0, flash: [0, 0, 0, 0], wrong: [0, 0, 0, 0], end: notes[notes.length - 1].t + QTE_WINDOW + 0.2 };
   const el = $('qte');
-  el.innerHTML = (fax ? '<h3>THE FAX <small>press W A S D as each signal crosses the ring</small></h3>' : '<h3>BUILD A COFFIN <small>press W A S D as each nail crosses the ring</small></h3>')
+  el.innerHTML = (fax ? '<h3>THE FAX <small>press W A S D as each beep passes under the print head</small></h3>' : '<h3>BUILD A COFFIN <small>press W A S D as each nail crosses the ring</small></h3>')
     + `<canvas width="${QS}" height="${QS}"></canvas>`
-    + `<div class="score"><b>0</b> ${fax ? 'lines' : 'boards'} · need ${qte.need} of ${N}</div><small>${touch.active ? 'tap the side it comes from · THROW to stop' : 'X to stop'}</small>`;
+    + `<div class="score"><b>0</b> ${fax ? 'lines' : 'boards'} · need ${qte.need} of ${N}</div><small>${touch.active ? (fax ? 'tap the row of the beep' : 'tap the side it comes from') + ' · THROW to stop' : 'X to stop'}</small>`;
   const cv = el.querySelector('canvas');
   cv.addEventListener('pointerdown', (ev) => { // a tap: the side of the canvas it lands on
     ev.preventDefault(); ev.stopPropagation();
     const r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width - 0.5, y = (ev.clientY - r.top) / r.height - 0.5;
+    if (qte && qte.fax) { qteHit(Math.max(0, Math.min(3, Math.floor(((y + 0.5) * QS - FX.top) / FX.row)))); return; } // the fax: tap the row
     qteHit(Math.abs(x) > Math.abs(y) ? (x < 0 ? 1 : 3) : (y < 0 ? 0 : 2));
   });
   el.classList.add('show');
@@ -622,35 +631,91 @@ function qteHit(lane) {
   }
   $('qte').querySelector('.score b').textContent = qte.hits;
 }
-// The fax's paper: a strip of curling thermal paper; every hit prints the next line of the note, a miss a smudge.
-function faxPaper(g, now) {
-  g.fillStyle = '#2a1f33'; g.fillRect(0, 0, QS, QS);
-  for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(255,240,220,${0.02 + 0.02 * ((k * 37) % 5)})`; g.fillRect((k * 97) % QS, (k * 53) % QS, 2, 2); }
-  const x0 = QC - 82, y0 = QC - 104, w = 164, h = 208;
-  g.save(); g.translate(QC, QC); g.rotate(-0.03); g.translate(-QC, -QC);
-  g.fillStyle = '#efe6cf'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + w, y0); g.lineTo(x0 + w, y0 + h - 12); g.quadraticCurveTo(x0 + w * 0.5, y0 + h + 10, x0, y0 + h - 4); g.closePath(); g.fill();
-  g.strokeStyle = '#120d1a'; g.lineWidth = 3; g.stroke();
-  const f = qte.fax || ['?', '?', '?', '?'];
-  const lines = ['DELIVERY NOTE', f[0], `Dress: ${f[1]}`, `Bless: ${f[2]}`, `Candles: ${f[3]}`, 'handle with care'];
-  qte.boards.forEach((b, k) => {
-    const y = y0 + 26 + k * 30, ink = Math.min(1, (now - b.at) / 0.2);
-    g.globalAlpha = ink; g.textAlign = 'left'; g.textBaseline = 'middle';
-    if (b.ok) { g.fillStyle = '#231d33'; g.font = k === 1 ? 'bold italic 17px Georgia, serif' : k === 0 ? 'bold 12px Georgia, serif' : '13px Georgia, serif'; g.fillText(lines[k] || '', x0 + 12, y, w - 22); }
-    else { g.fillStyle = 'rgba(35,29,51,0.5)'; g.font = '13px ui-monospace, monospace'; g.fillText('#%@&!~?#=%&*@#'.slice(0, 10 + (k % 4)), x0 + 12, y, w - 22); g.fillStyle = 'rgba(35,29,51,0.18)'; g.fillRect(x0 + 8, y - 7, w - 30, 14); }
+// The fax: a sheet of curling paper comes out of the machine at the top, a strip of signal tape runs underneath.
+// Four rows on the tape (W A S D), beeps scroll in from the right toward the print head on the left; a key in time as
+// a beep passes under the head prints the next line of the note (the 6 notes are its 6 lines, top to bottom); a beep
+// missed smears part of that line, on the paper here and on the card that comes out (blotSpan: the same letters).
+const FX = { hx: 92, top: 262, row: 32 }; // the print head's x, the tape's top, a row's height
+function faxDraw(g, now) {
+  const f = qte.fax || ['?', '?', '?', '?', 0], seed = f[4] || 0;
+  g.fillStyle = '#21182a'; g.fillRect(0, 0, QS, QS);
+  // the machine's mouth: a brass slot the paper comes out of
+  g.fillStyle = '#3b2a48'; g.fillRect(40, 0, QS - 80, 18); g.fillStyle = '#c9a24a'; g.fillRect(52, 12, QS - 104, 6);
+  // the paper: as long as the lines printed so far, curling at its free end
+  const done = qte.notes.filter((n) => n.state !== 0).length, x0 = 66, w = QS - 132, y0 = 16, lh = 34;
+  const h = 22 + Math.max(1, done) * lh + 8;
+  g.save();
+  g.fillStyle = '#efe6cf'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + w, y0); g.lineTo(x0 + w, y0 + h - 10); g.quadraticCurveTo(x0 + w * 0.55, y0 + h + 12, x0, y0 + h - 2); g.closePath(); g.fill();
+  g.strokeStyle = '#120d1a'; g.lineWidth = 2.5; g.stroke();
+  g.strokeStyle = 'rgba(120,100,80,0.18)'; g.lineWidth = 1; for (let y = y0 + 8; y < y0 + h - 6; y += 4) { g.beginPath(); g.moveTo(x0 + 3, y); g.lineTo(x0 + w - 3, y); g.stroke(); } // thermal paper streaks
+  const lines = [['DELIVERY NOTE', ''], [f[0], ''], [f[1], 'Dress: '], [f[2], 'Bless: '], [f[3], 'Candles: '], ['handle with care', '']];
+  qte.notes.forEach((n, k) => {
+    if (n.state === 0) return;
+    const y = y0 + 26 + k * lh, ink = Math.min(1, (now - n.at) / 0.25), [txt, pre] = lines[k];
+    g.globalAlpha = ink; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#231d33';
+    g.font = k === 1 ? 'bold italic 20px Georgia, serif' : k === 0 ? 'bold 13px Georgia, serif' : k === 5 ? 'italic 12px Georgia, serif' : '15px Georgia, serif';
+    g.fillText(pre + txt, x0 + 14, y, w - 26);
+    if (n.state === 2) { // lost signal: a smear over part of the line (the name, dress, charm or candles: as on the card)
+      const [a, b] = k >= 1 && k <= 4 ? blotSpan(txt, seed, k - 1) : [0, txt.length];
+      const px = x0 + 14 + g.measureText(pre + txt.slice(0, a)).width, pw = Math.max(18, g.measureText(txt.slice(a, b)).width);
+      smear(g, px, y - 4, pw, 20, seed + k * 7);
+    }
     g.globalAlpha = 1;
   });
   g.restore();
-  // the print head: a dark bar over the line being printed
-  const y = y0 + 12 + qte.boards.length * 30;
-  g.fillStyle = 'rgba(18,13,26,0.85)'; g.fillRect(x0 - 10, y, w + 20, 6);
-  g.fillStyle = 'rgba(240,200,120,0.85)'; g.font = '11px ui-monospace, monospace'; g.textAlign = 'left'; g.fillText('FAX ~ incoming', 14, 24);
+  // the tape underneath: a dark strip, the four rows, a grid sliding left with the tape
+  const T = FX.top, R = FX.row, H4 = R * 4, sp = (QS + 20 - FX.hx) / QTE_TRAVEL, span = QTE_WINDOW * sp;
+  g.fillStyle = '#0f1a14'; g.fillRect(14, T - 8, QS - 28, H4 + 16);
+  g.strokeStyle = '#c9a24a'; g.lineWidth = 2; g.strokeRect(14, T - 8, QS - 28, H4 + 16);
+  g.strokeStyle = 'rgba(140,220,160,0.10)'; g.lineWidth = 1;
+  const off = (now * sp) % 24;
+  for (let x = FX.hx + 24 - off; x < QS - 14; x += 24) { g.beginPath(); g.moveTo(x, T - 6); g.lineTo(x, T + H4 + 6); g.stroke(); }
+  for (let r = 1; r < 4; r++) { g.beginPath(); g.moveTo(14, T + r * R); g.lineTo(QS - 14, T + r * R); g.stroke(); }
+  const live = [false, false, false, false], pulse = 0.5 + 0.5 * Math.sin(now * 18);
+  for (const n of qte.notes) if (n.state === 0 && Math.abs(n.t - now) < QTE_WINDOW) live[n.lane] = true;
+  // where a beep counts: a gold column across the tape at the print head, a row lit when a beep is in it
+  g.fillStyle = 'rgba(240,200,120,0.12)'; g.fillRect(FX.hx - span, T - 6, span * 2, H4 + 12);
+  for (let l = 0; l < 4; l++) if (live[l]) { g.fillStyle = `rgba(255,214,90,${0.3 + 0.2 * pulse})`; g.fillRect(FX.hx - span, T + l * R + 2, span * 2, R - 4); }
+  // the print head: a brass bar with a red lamp
+  g.fillStyle = '#c9a24a'; g.fillRect(FX.hx - 2, T - 12, 4, H4 + 24);
+  g.fillStyle = qte.notes.some((n) => n.state === 0 && Math.abs(n.t - now) < QTE_WINDOW) ? '#ff5a4a' : '#6a2a2a'; g.beginPath(); g.arc(FX.hx, T - 14, 5, 0, Math.PI * 2); g.fill();
+  // the keys at the left end of each row
+  for (let l = 0; l < 4; l++) {
+    const y = T + l * R + R / 2, fl = now - qte.flash[l] < 0.2, wr = now - qte.wrong[l] < 0.2, on = live[l] && !fl && !wr;
+    g.save(); if (on) { g.shadowColor = '#ffd65a'; g.shadowBlur = 12 + 8 * pulse; }
+    g.fillStyle = fl ? '#a9e07a' : wr ? '#e2584a' : on ? '#ffd65a' : 'rgba(18,13,26,0.9)'; g.strokeStyle = '#f0c060'; g.lineWidth = 2;
+    g.beginPath(); g.roundRect(26, y - 13, 30, 26, 5); g.fill(); g.stroke(); g.restore();
+    g.fillStyle = fl || wr || on ? '#120d1a' : '#f0c060'; g.font = 'bold 16px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(LANE_TXT[l], 41, y + 1);
+  }
+  // the beeps: a little burst of waveform in their row, sliding left to the head
+  g.save(); g.beginPath(); g.rect(60, T - 8, QS - 74, H4 + 16); g.clip();
+  for (const n of qte.notes) {
+    const x = FX.hx + (n.t - now) * sp;
+    if (x > QS + 20 || (n.state !== 0 && now - n.at > 0.3)) continue;
+    const y = T + n.lane * R + R / 2, hot = n.state === 0 && Math.abs(n.t - now) < QTE_WINDOW;
+    g.globalAlpha = n.state === 0 ? 1 : 1 - (now - n.at) / 0.3;
+    g.strokeStyle = n.state === 1 ? '#a9e07a' : n.state === 3 ? '#e3c27a' : n.state === 2 ? '#e2584a' : hot ? '#ffd65a' : '#8fe0a8';
+    g.lineWidth = hot ? 3.5 : 2.5; if (hot) { g.shadowColor = '#ffd65a'; g.shadowBlur = 14; } else g.shadowBlur = 0;
+    const amp = hot ? 12 : 9;
+    g.beginPath();
+    for (let i = 0; i <= 24; i++) { const u = i / 24, px = x - 14 + u * 28, env = Math.sin(u * Math.PI); g.lineTo(px, y + Math.sin(u * Math.PI * 6 + (n.state === 2 ? now * 40 : 0)) * amp * env); }
+    g.stroke();
+  }
+  g.restore(); g.globalAlpha = 1;
+  g.fillStyle = 'rgba(240,200,120,0.85)'; g.font = '11px ui-monospace, monospace'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillText(`lines ${qte.hits}/${qte.need}`, QS - 96, QS - 8);
+  if (qte.sent) { // the verdict, stamped on the paper
+    const okay = qte.hits >= qte.need;
+    g.save(); g.translate(QC, 120); g.rotate(-0.16); g.strokeStyle = okay ? '#3e8a3a' : '#c23a2e'; g.fillStyle = g.strokeStyle; g.lineWidth = 4;
+    g.strokeRect(-104, -26, 208, 52); g.font = 'bold 28px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(okay ? 'RECEIVED' : 'PAPER JAM', 0, 2); g.restore();
+  }
 }
 // the blueprint and the flying nails, drawn every frame
 function qteDraw(now) {
   const cv = $('qte').querySelector('canvas');
   if (!cv) return;
   const g = cv.getContext('2d');
-  if (qte.fax) { faxPaper(g, now); qteRing(g, now); return; }
+  if (qte.fax) { faxDraw(g, now); return; }
   // blueprint paper: deep blue, a fine grid, a pale border
   g.fillStyle = '#163a6b'; g.fillRect(0, 0, QS, QS);
   g.strokeStyle = 'rgba(190,220,255,0.12)'; g.lineWidth = 1;
@@ -739,7 +804,8 @@ function qteFrame() {
   qteDraw(now);
   if (!qte.sent && now > qte.end) {
     qte.sent = true;
-    input.qv = qte.hits; input.qk = (input.qk || 0) + 1; // tell the host
+    input.qv = qte.hits; input.qm = qte.notes.reduce((m, n, i) => (i >= 1 && i <= 4 && n.state === 2 ? m | (1 << (i - 1)) : m), 0); // the lines lost (fax)
+    input.qk = (input.qk || 0) + 1; // tell the host
     el.querySelector('.score').innerHTML = qte.fax ? (qte.hits >= qte.need ? '<b>Note printed!</b> It is on the desk' : `<b>${qte.hits}</b> of ${qte.need} lines: paper jam, try again`)
       : qte.hits >= qte.need ? '<b>Coffin built!</b> It goes onto the belt' : `<b>${qte.hits}</b> of ${qte.need} boards: botched, try again`;
     setTimeout(stopQte, 1400);

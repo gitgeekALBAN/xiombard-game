@@ -40,7 +40,7 @@ const WINDOW_WAIT = 6;      // seconds from the bell to the shutter going up
 const WINDOW_OPEN = 20;     // seconds a hand-in window stays open (counted again from each hand-in)
 const ZOMBIE_STUN = 4;      // seconds a zombie sees stars after being hit with something thrown
 const CHANT_TIME = 3.2;
-const INTAKE_RIDE = 1.6; // seconds a body takes to ride in off the hearse onto the intake table
+const INTAKE_RIDE = 2.8; // seconds a body takes to ride out of the dark hearse, along the belt and onto the intake table
 const FAX_PRINT = 2.2, FAX_SLOT = [-0.06, 0.12], FAX_OUT = [-0.3, 0.03]; // the note creeping out: seconds, [z, y] from the fax's middle
 // all of the day's bodies laid to rest pays a little cash (supplies come only with the morning hearse, see TUNING)
 const DAY_REWARD = { cash: 15 };
@@ -170,7 +170,7 @@ export class Sim {
       // what the view rebuilds a model for: a body's clothes and name tag, a coffin's lid (1 closed, 2 nailed)
       outfit: e.kind === 'corpse' ? e.outfit || 'shroud' : undefined, tag: e.kind === 'corpse' && e.tag ? 1 : 0, tagText: e.kind === 'corpse' ? e.tag || '' : undefined, lid: e.kind === 'coffin' ? e.lid || 0 : 0,
       // a delivery note: what is written on it (name and seed are above)
-      note: e.kind === 'note' ? [e.suit, e.rite, e.cand.c, e.cand.n] : undefined,
+      note: e.kind === 'note' ? [e.suit, e.rite, e.cand.c, e.cand.n] : undefined, blot: e.kind === 'note' ? e.blot || 0 : undefined, // blot: lines the fax smeared
     }));
   }
   emit(type, data) { this.events.push({ type, ...data }); }
@@ -244,7 +244,7 @@ export class Sim {
     b.sleepSpeedLimit = 0.15;
     b.grabR = 0.18;
     this.world.addBody(b);
-    const e = this.addEnt({ kind: 'note', body: b, of: body.id, seed: body.seed, name: body.name, suit: body.suit, rite: body.rite, cand: body.cand });
+    const e = this.addEnt({ kind: 'note', body: b, of: body.id, seed: body.seed, name: body.name, suit: body.suit, rite: body.rite, cand: body.cand, blot: body.blot || 0 });
     b.ent = e;
     return e;
   }
@@ -1248,7 +1248,7 @@ export class Sim {
   closeLid(c, body) {
     const item = body.kind === 'item';
     c.passenger = item ? { item: body.look, id: body.id }
-      : { name: body.name, seed: body.seed, suit: body.suit, outfit: body.outfit, tag: body.tag, rite: body.rite, cand: body.cand, blessed: body.blessed, id: body.id };
+      : { name: body.name, seed: body.seed, suit: body.suit, outfit: body.outfit, tag: body.tag, rite: body.rite, cand: body.cand, blessed: body.blessed, blot: body.blot || 0, id: body.id };
     this.releaseGrabsOn(new Set(this.bodiesOf(body)));
     this.removeEnt(body);
     c.lid = 1;
@@ -1322,7 +1322,7 @@ export class Sim {
     const tb = MORGUE.table;
     this.layOn(body, tb, this.bodiesOn(tb).filter((e) => e !== body).length);
     // ... and from there back to the hatch: it rides in from the hearse on the rollers (rideIn)
-    body.belt = { t: this.time, dz: MORGUE.z1 + 0.5 - tb.z, xf: new Float32Array(NCREW * 7) };
+    body.belt = { t: this.time, dz: ROAD_Z - tb.z, xf: new Float32Array(NCREW * 7) }; // from the middle of the hearse
     body.bodies.forEach((b, i) => { const o = i * 7, xf = body.belt.xf; xf[o] = b.position.x; xf[o + 1] = b.position.y; xf[o + 2] = b.position.z; xf[o + 3] = b.quaternion.x; xf[o + 4] = b.quaternion.y; xf[o + 5] = b.quaternion.z; xf[o + 6] = b.quaternion.w; if (b.xfOff) { const d = b.quaternion.vmult(b.xfOff); xf[o] += d.x; xf[o + 1] += d.y; xf[o + 2] += d.z; } });
     this.ghost(body, true);
     this.rideIn(body);
@@ -1499,7 +1499,13 @@ export class Sim {
   // board, then lies there as an ordinary body.
   rideIn(e) {
     const k = Math.min(1, (this.time - e.belt.t) / INTAKE_RIDE), ease = k * k * (3 - 2 * k), dz = e.belt.dz * (1 - ease);
-    e.bodies.forEach((b, i) => { this.bodyFromXf(b, e.belt.xf, i * 7); b.position.z += dz; b.velocity.set(0, 0, k < 1 ? -e.belt.dz / INTAKE_RIDE : 0); });
+    // layOn leaves it ~0.1 m over the table to settle: ride that much lower, and up over the sill onto the belt outside
+    const tb = MORGUE.table, z0 = tb.z + tb.hz - 0.1, lift = MORGUE.hatchSill + 0.03 - tb.top, sink = 0.09;
+    e.bodies.forEach((b, i) => {
+      this.bodyFromXf(b, e.belt.xf, i * 7); b.position.z += dz;
+      const u = Math.min(1, Math.max(0, (b.position.z - z0) / 0.5)); b.position.y += lift * u * u * (3 - 2 * u) - sink;
+      b.velocity.set(0, 0, k < 1 ? -e.belt.dz / INTAKE_RIDE : 0);
+    });
     if (k >= 1) {
       e.belt = null;
       this.ghost(e, false);
@@ -1561,19 +1567,22 @@ export class Sim {
     this.faxQueue = this.faxQueue.filter((id) => { const b = this.byId(id); return b && b.kind === 'corpse' && !this.notesOf(b).length; });
     return this.faxQueue.length;
   }
-  faxText(id) { const b = this.byId(id); return b ? [b.name, outfitLabel(b.suit), riteLabel(b.rite), candleLabel(b.cand)] : null; }
+  faxText(id) { const b = this.byId(id); return b ? [b.name, outfitLabel(b.suit), riteLabel(b.rite), candleLabel(b.cand), b.seed] : null; }
   openFax(p) {
     p.fax = { id: this.faxQueue[0], t: this.time };
     const F = MORGUE.fax;
     this.emit('sfx', { name: 'faxBeep', pos: [F.x, F.y + 0.3, F.z] });
   }
-  finishFax(p, hits) {
+  // mask: the note's lines the signal was lost on (bit 0 the name, 1 the dress, 2 the charm, 3 the candles): smeared on
+  // the card, on every copy of it, and on the HUD card (body.blot; blotSpan in layout.js says which letters)
+  finishFax(p, hits, mask = 0) {
     if (!p.fax) return;
     const body = this.byId(p.fax.id), F = MORGUE.fax, pos = [F.x, F.y + 1.0, F.z];
     p.fax = null;
     if (!body) return;
     if (hits >= TUNING.faxHits) {
       this.faxQueue = this.faxQueue.filter((id) => id !== body.id);
+      body.blot = mask & 15;
       // it comes out of the slot in the fax's front a little at a time, down onto the tray (printOut)
       const n = this.spawnNote(body, F.x, F.y + FAX_SLOT[1] - NOTE.hy, F.z + FAX_SLOT[0], 0), b = n.body;
       b.type = CANNON.Body.KINEMATIC; b.collisionFilterMask = 0; b.updateMassProperties(); b.grabR = -9;
@@ -1657,7 +1666,7 @@ export class Sim {
   // The delivery note of the body this player is dealing with, for the HUD card.
   cardFor(p) {
     const card = (o, more) => ({ name: o.name, suit: outfitLabel(o.suit), tag: o.tag, outfit: outfitLabel(o.outfit), tagOk: o.tag === o.name, suitOk: o.outfit === o.suit,
-      rite: riteLabel(o.rite), blessed: o.blessed ? riteLabel(o.blessed) : '', riteOk: !!o.blessed && o.blessed === o.rite, cand: candleLabel(o.cand), ...more });
+      rite: riteLabel(o.rite), blessed: o.blessed ? riteLabel(o.blessed) : '', riteOk: !!o.blessed && o.blessed === o.rite, cand: candleLabel(o.cand), blot: o.blot || 0, seed: o.seed, ...more });
     if (p.grab && p.grab.ent.kind === 'corpse' && !p.grab.ent.z) return card(p.grab.ent, { stage: 'held' });
     if (p.grab && p.grab.ent.kind === 'note') { // reading a note: what it asks for, and how its body is doing if it is still around
       const n = p.grab.ent, b = this.byId(n.of);
@@ -1848,7 +1857,7 @@ export class Sim {
     if (b.shapes.length > 5) b.removeShape(b.shapes[b.shapes.length - 1]); // the lid closeLid added
     b.mass = 25; b.updateMassProperties(); b.aabbNeedsUpdate = true; b.wakeUp();
     const e = this.spawnCorpse(m, REST_ROTS, who.seed);
-    e.outfit = who.outfit; e.tag = who.tag; e.blessed = who.blessed || null; e.greeted = true;
+    e.outfit = who.outfit; e.tag = who.tag; e.blessed = who.blessed || null; e.blot = who.blot || 0; e.greeted = true;
     for (const n of this.ents) if (n.kind === 'note' && n.of === who.id) n.of = e.id; // their note is theirs again
     this.version++;
     this.emit('sfx', { name: 'thud', pos: [q.x, q.y, q.z] });
@@ -2113,7 +2122,7 @@ export class Sim {
     this.score = Math.max(0, this.score - 1);
     const m = new THREE.Matrix4().makeTranslation(plot.x, 0.35, plot.z + PLOT_HALF.z + 0.7).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
     const e = this.spawnCorpse(m, REST_ROTS, plot.seed);
-    if (plot.who) { e.outfit = plot.who.outfit; e.tag = plot.who.tag; e.blessed = plot.who.blessed || null; plot.who = null; } // dug up as they were buried
+    if (plot.who) { e.outfit = plot.who.outfit; e.tag = plot.who.tag; e.blessed = plot.who.blessed || null; e.blot = plot.who.blot || 0; plot.who = null; } // dug up as they were buried
     this.buried = Math.max(0, this.buried - 1);
     plot.unrest = 0; plot.baseUnrest = 0; plot.candles = null;
     plot.nailed = false;
@@ -2356,6 +2365,7 @@ export class Sim {
       else if (!p.craft && this.atBench(p) && !this.whackable(p).length) this.openBench(p); // the workbench: build a coffin
       else if (!p.fax && this.atFax(p) && this.faxWaiting()) this.openFax(p); // the fax: print a delivery note
       else if (this.whackable(p).length || this.threatened(p)) this.whack(p);
+      else if (this.downedFriend(p)) this.helpUp(p, this.downedFriend(p)); // a friend out cold: pull them up
       else if (!this.morgueKey(p)) { if (this.findGrab(p)) this.grab(p); else if (!this.candleKey(p) && inp.tc) this.whack(p); } // on a touch screen GRAB swings too
     }
     // the mouse's left button only swings the shovel (picking up and putting down is E's: no more grabbing by mistake)
@@ -2368,7 +2378,7 @@ export class Sim {
     if (p.chant) this.updateChant(p);
     // a pick from the outfit choice: pk counts the picks, pv is the outfit (index into OUTFITS)
     if (inp.pk !== last.pk) { last.pk = inp.pk; if (p.choose) this.pickOutfit(p, inp.pv); else if (p.naming) this.pickName(p, inp.pv); }
-    if (inp.qk !== last.qk) { last.qk = inp.qk; if (p.fax) this.finishFax(p, +inp.qv || 0); else this.finishBench(p, +inp.qv || 0); } // the timing game's result
+    if (inp.qk !== last.qk) { last.qk = inp.qk; if (p.fax) this.finishFax(p, +inp.qv || 0, +inp.qm || 0); else this.finishBench(p, +inp.qv || 0); } // the timing game's result
 
     if (p.digging) this.doWork(p, h); // dig, fill, close a lid, nail it, repair
     else { p.tool = null; p.work = 0; }
@@ -2537,9 +2547,28 @@ export class Sim {
     t.wheel += (vx * h) / 0.5;
   }
 
+  // A friend lying knocked out within reach (not carried, not in a grave): E pulls them up at once.
+  downedFriend(p) {
+    if (p.rag || p.grab) return null;
+    const f = this.feet(p);
+    let best = null, bd = 1.6;
+    for (const o of this.ents) {
+      if (o.kind !== 'digger' || o === p || !o.rag || !o.ko || o.grave || this.holders(o)) continue;
+      const d = this.feet(o).distanceTo(f);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+  helpUp(p, o) {
+    o.ko = null; this.getUp(o);
+    const q = this.feet(o);
+    this.emit('toast', { text: `${p.name} pulls ${o.name} up`, pos: [q.x, 1.9, q.z] });
+    this.emit('sfx', { name: 'grab', pos: [q.x, 1, q.z] });
+  }
   hintFor(p) {
     if (p.grave) return '';
     if (p.rag) return this.holders(p) ? 'A friend is carrying you. Enjoy the ride.' : p.ko ? '' : this.inGrave(p) ? 'In a grave! Press R to climb out, or wait to be buried' : 'Press R to get up';
+    { const o = this.downedFriend(p); if (o) return `E: pull ${o.name} up`; }
     if (p.grab && p.grab.ent.kind === 'item' && this.windowNear(p)) return this.morgueHint(p); // at a window: ring, wait, hand over
     if (p.grab && p.grab.ent.kind === 'item') return p.grab.ent.croc ? "It's thrashing! Hand it in at a window in the office, quick"
       : 'Hand it in at Lost & Found or Police! (office) · or bury it quietly for cash';

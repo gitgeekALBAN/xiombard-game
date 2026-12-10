@@ -39,11 +39,12 @@ uniform vec3 uPivot[8]; uniform float uSpin; uniform float uGate; uniform float 
 #include <fog_pars_vertex>
 mat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0); }
 mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
+mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
 void main() {
   vec3 pos = position, nor = normal;
   #ifdef RIG
   int r = int(aRig + 0.5);
-  if (r == 7) pos.x += uSide; // the side door slides along the coach (meters)
+  if (r == 7) { mat3 R = rotX(uSide); pos = uPivot[7] + R * (pos - uPivot[7]); nor = R * nor; } // the side door swings up on its top hinge (radians)
   else if (r > 0) { mat3 R = r >= 5 ? rotY((r == 5 ? 1.3 : -1.3) * uGate) : rotZ(uSpin); pos = uPivot[r] + R * (pos - uPivot[r]); nor = R * nor; }
   #endif
   vec4 w = modelMatrix * vec4(pos, 1.0); vW = w.xyz;
@@ -649,10 +650,11 @@ uniform vec3 uPivot[8]; uniform float uSpin; uniform float uGate; uniform float 
 #include <fog_pars_vertex>
 mat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0); }
 mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
+mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
 void main() {
   vec3 pos = position, nor = normal;
   int r = int(aRig + 0.5);
-  if (r == 7) pos.x += uSide; // the side door slides along the coach (meters)
+  if (r == 7) { mat3 R = rotX(uSide); pos = uPivot[7] + R * (pos - uPivot[7]); nor = R * nor; } // the side door swings up on its top hinge (radians)
   else if (r > 0) { mat3 R = r >= 5 ? rotY((r == 5 ? 1.3 : -1.3) * uGate) : rotZ(uSpin); pos = uPivot[r] + R * (pos - uPivot[r]); nor = R * nor; }
   mat4 mv = modelViewMatrix;
   vec3 s2 = vec3(dot(mv[0].xyz, mv[0].xyz), dot(mv[1].xyz, mv[1].xyz), dot(mv[2].xyz, mv[2].xyz));

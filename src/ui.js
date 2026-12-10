@@ -75,11 +75,12 @@ export function createUI(ctx) {
       html += row('<small>Changes apply at once · Esc closes</small>', 'note');
     } else {
       html += `<div class="gq-title"><button class="gq-back" data-go="main">‹</button> How to play</div>`;
-      const steps = ['Take the body in at the hatch (E)', 'Read its delivery note (N)', 'Registry desk: write the name tag', 'Dressing table: pick the outfit on the note',
+      const steps = ['Take the body in at the hatch (E)', 'Print its delivery note on the fax in the office (E, then W A S D as the beeps reach the head: a missed beep smears that line)', 'Read the note (N)', 'Registry desk: write the name tag', 'Dressing table: pick the outfit on the note',
         'Chapel: bless with the charm on the note', 'Build coffins at the workbench in the workshop (E, then W A S D in time as the nails fly in)',
         'Lay them in a coffin, close the lid (F), nail it if you can spare nails', 'Carry it to a dug grave and fill it (F)',
         'Light the candles the note asks for: a happy ghost means a quiet grave', 'Bury them all before sunset: every mistake rises at night',
-        'At night: guard the two gates (hold F to repair: 1 board, 2 nails). A broken gate loses the run'];
+        'At night: guard the two gates (hold F to repair: 1 board, 2 nails). A broken gate loses the run',
+        'A friend knocked out? Pull them up with E (or bring them round with the shovel)'];
       html += steps.map((t, i) => row(`<span class="gq-num">${i + 1}</span><span>${esc(t)}</span>`, 'step')).join('');
     }
     el.innerHTML = html;

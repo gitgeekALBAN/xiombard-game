@@ -6,12 +6,17 @@ Read this before changing anything. It records the decisions the team has alread
 **GraveQuota** (formerly XIOMBARD: Night Shift) — a co-op ragdoll gravedigging game ("friendslop") with a day/night cycle.
 By day a closed hearse parks at the morgue's hatch (a plate by the hatch counts the bodies still aboard; they are not
 drawn). The morgue is a long office with work stations, and the laying-to-rest chain runs through them: take the body
-in at the hatch onto the intake table (E, only onto a clear table) → its **delivery note** comes with it: a physical
+in at the hatch onto the intake table (E, only onto a clear table: the hearse's wide side door swings up on its top
+hinge like an awning, and the body rides out of the dark coach on a rubber belt, over the sill and onto the table:
+`rideIn`, rig 7 in `paint-props.js`) → its **delivery note** comes with it: a physical
 card (`note` entity) with the name, the outfit, the charm for the blessing and the candles: it comes in on the **old fax**
-on the clerk's desk (`MORGUE.fax`; E there starts the same W A S D timing game over a curl of paper, every hit prints a
-line, 4 of 6 and the note creeps out of the slot in jerks onto the brass tray (`printOut`), a miss a smudge, too few a paper
-jam: `faxQueue`, `openFax`/`finishFax`; the fax itself is a crooked plum box with a dial, a handset, a paper roll and a
-brass gramophone horn); pick it up to read it, carry
+on the clerk's desk (`MORGUE.fax`; E there opens the fax's own timing game, `faxDraw` in `main.js`: a sheet curls out of
+the machine at the top, a strip of signal tape runs underneath in four rows, W A S D, and beeps scroll left to the print
+head; a key in time prints the next of the note's six lines, 4 of 6 and the note creeps out of the slot in jerks onto the
+brass tray (`printOut`), too few a paper jam: `faxQueue`, `openFax`/`finishFax`. A beep missed on the name, the dress,
+the charm or the candles **smears part of that line** (`body.blot`, the letters from `blotSpan` in `layout.js`): on the
+paper, on the card and every copy of it, and on the HUD card, where a smeared line also gets no tick or cross, so the
+crew has to guess; the fax itself is a crooked plum box with a dial, a handset, a paper roll and a brass gramophone horn); pick it up to read it, carry
 it, put it anywhere → lay the body on the registry desk, E offers four names that look alike (`similarNames` in
 `rng.js`: 1-4 or a tap; hold F to write it again) and the one picked goes on a **toe tag** at the right foot (a sprite with
 the name as written, right or wrong: `toeTag` in `view.js`) → on the dressing table, E opens the
@@ -42,7 +47,9 @@ slowly. A burial left unfinished sends its ghost off at nightfall, sad: out of t
 were never lit.
 **Controls (decided):** only E picks things up and puts them down (stations too); the left mouse button swings the
 shovel, or digs while you stand at a plot to dig or fill (on a touch screen GRAB does both). A shovel blow knocks any
-digger in its arc off their feet, friends too (`landWhack`). Anything thrown that hits someone knocks a digger off their
+digger in its arc off their feet, friends too (`landWhack`). A knocked-out digger gets up after 5 s, sooner by mashing
+Space, at once if a friend whacks them with the shovel or pulls them up with E (`downedFriend`/`helpUp`); a friend gone
+limp on purpose is picked up and carried with E instead. Anything thrown that hits someone knocks a digger off their
 feet (a thrown body is caught instead) and stuns a zombie or a crocodile for a few seconds — stars over the head —
 without hurting it (`checkThrown`).
 **Odd deliveries** (`ODDITIES`, entity kind `item`): now and then the hearse brings a bag of gold, a bag of suspicious

@@ -159,19 +159,21 @@ export function buildTruck() {
     pivots.push(new THREE.Vector3(3.05, 1.67, z * 0.95));
   }
 
-  // the side door toward the morgue (-z), in front of the loading hatch: it slides back along the coach (rig 7) while
-  // the hearse waits at the hatch, opening a dark doorway right behind the hatch (a door swung out stood edge-on in the
-  // hatch like a post). The view slides it through side.position.x.
+  // the side door toward the morgue (-z), as wide as the loading hatch: hinged along its top edge (rig 7), it swings up
+  // and out like an awning while the hearse waits at the hatch, opening a wide dark doorway the bodies ride out of on
+  // the belt. The view turns it through side.position.x (the angle, radians).
   const side = new THREE.Object3D();
   g.add(side);
   {
-    const x0 = 0.72, w = 1.16, door = plain('#5a3a64', 0.35, 1.1);
-    k.add(BOX, plain('#0d0812', 0.2, 0.3), { pos: [x0 + w / 2, 1.62, -0.972], scale: [w - 0.08, 1.24, 0.012], outline: false }); // the doorway behind it
-    k.add(BOX, door, { pos: [x0 + w / 2, 1.62, -0.995], scale: [w, 1.32, 0.05], rig: 7 });
-    k.add(BOX, dark, { pos: [x0 + w / 2, 1.95, -1.025], scale: [w * 0.62, 0.42, 0.02], rig: 7, outline: false }); // a dark little window
-    k.add(BOX, bone, { pos: [x0 + w * 0.48, 1.6, -1.03], scale: [w * 0.8, 0.07, 0.02], rig: 7, outline: false }); // a bone-white band
-    k.add(ROD6, pewter, { pos: [x0 + w - 0.12, 1.45, -1.05], rot: [0, 0, Math.PI / 2], scale: [0.03, 0.12, 0.03], rig: 7 }); // the handle
-    pivots.push(new THREE.Vector3(x0, 1.62, -0.995));
+    const x0 = 0.08, w = 2.44, door = plain('#5a3a64', 0.35, 1.1), top = 2.28, h = 1.36, cy = top - h / 2;
+    k.add(BOX, plain('#07040a', 0.2, 0.3), { pos: [x0 + w / 2, cy, -0.972], scale: [w - 0.08, h - 0.08, 0.012], outline: false }); // the dark doorway behind it
+    k.add(BOX, door, { pos: [x0 + w / 2, cy, -0.995], scale: [w, h, 0.05], rig: 7 });
+    for (const sx of [-1, 1]) k.add(BOX, dark, { pos: [x0 + w / 2 + sx * w * 0.24, cy + 0.3, -1.025], scale: [w * 0.34, 0.36, 0.02], rig: 7, outline: false }); // two dark little windows
+    k.add(BOX, bone, { pos: [x0 + w / 2, cy - 0.05, -1.03], scale: [w * 0.9, 0.07, 0.02], rig: 7, outline: false }); // a bone-white band
+    k.add(BOX, bone, { pos: [x0 + w / 2, cy - 0.35, -1.03], scale: [w * 0.9, 0.04, 0.02], rig: 7, outline: false });
+    k.add(ROD6, pewter, { pos: [x0 + w / 2, top - h + 0.12, -1.05], rot: [0, 0, Math.PI / 2], scale: [0.03, 0.5, 0.03], rig: 7 }); // the handle along its foot
+    for (const x of [x0 + 0.3, x0 + w - 0.3]) k.add(ROD6, pewter, { pos: [x, top, -1.0], rot: [0, 0, Math.PI / 2], scale: [0.035, 0.2, 0.035], rig: 7, outline: false }); // hinges
+    pivots.push(new THREE.Vector3(x0, top, -0.995));
   }
 
   const paint = propPaint({ rig: true });
