@@ -425,7 +425,7 @@ export class Sim {
     if (!it || !p.shop) return;
     p.shop = null;
     if (!it.gun && !p.gun) { this.emit('toast', { text: 'Bullets? Buy a gun first', pos }); return; }
-    if (it.gun && p.gun >= it.gun) { this.emit('toast', { text: p.gun === 2 ? 'You have the tommy gun already' : 'You have a pistol already', pos }); return; }
+    if (it.gun && p.gun === it.gun) { this.emit('toast', { text: p.gun === 2 ? 'You have the tommy gun already' : 'You have a pistol already', pos }); return; } // another gun swaps for the one you hold
     if (this.cash < it.price) { this.emit('toast', { text: `Not enough cash: the ${it.label.toLowerCase()} is $${it.price}`, pos }); this.emit('sfx', { name: 'buzzer', pos }); return; }
     this.cash -= it.price;
     if (it.gun) { p.gun = it.gun; p.armed = true; }

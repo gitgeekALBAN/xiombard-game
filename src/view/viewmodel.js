@@ -30,10 +30,11 @@ export function createViewmodel(camera) {
   root.add(hammerGrip);
   let hammerT = 0;
   // the guns from the mummy's shop, in place of the shovel while one is out (G): barrel ahead, a kick on every shot
-  const gunGrip = new THREE.Group(), guns = [1, 2].map((k) => { const g = buildGun(k); g.rotation.x = -Math.PI / 2; g.scale.setScalar(k === 2 ? 0.6 : 0.75); g.visible = false; gunGrip.add(g); return g; });
+  const gunGrip = new THREE.Group(), guns = [1, 2].map((k) => { const g = buildGun(k); g.rotation.x = -Math.PI / 2; g.scale.setScalar(k === 2 ? 0.5 : 0.75); g.visible = false; gunGrip.add(g); return g; });
   gunGrip.visible = false;
   root.add(gunGrip);
   let kickT = 9;
+  const muzzleV = new THREE.Vector3();
   // a coin from the sack, held up in front of the eye between finger and thumb (instead of the shovel)
   const coinVm = part(new THREE.CylinderGeometry(0.03, 0.03, 0.006, 16), toon('#ffe680'), { rot: [Math.PI / 2, 0, 0], outline: 0.004 });
   coinVm.visible = false;
@@ -66,6 +67,13 @@ export function createViewmodel(camera) {
       charm.rotation.set(-0.12, 0, -0.35 * w);
     },
     kick() { kickT = 0; },
+    // where the barrel of the gun in your hands ends, in world space (null when none is out): tracers start there
+    muzzle(out) {
+      const g = gunGrip.visible && guns.find((x) => x.visible);
+      if (!g) return null;
+      g.updateWorldMatrix(true, false);
+      return out.copy(muzzleV.fromArray(g.userData.muzzle)).applyMatrix4(g.matrixWorld);
+    },
     // the mitten takes the color of your digger's mittens
     setColor(hex) {
       if (mitten) { tool.remove(mitten); hammerGrip.remove(mitten.userData.twin); gunGrip.remove(mitten.userData.twin2); }

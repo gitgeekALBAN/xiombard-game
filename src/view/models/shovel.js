@@ -180,15 +180,28 @@ export function buildGun(kind) {
     put(kit, new THREE.BoxGeometry(0.012, 0.012, 0.02), { c: BRASS, pos: [0, 0.165, 0.066] }); // the sight
     s.userData.muzzle = [0, 0.24, 0.035];
   } else {
-    put(kit, new THREE.BoxGeometry(0.04, 0.24, 0.07), { c: WOOD, mot: 0.6, pos: [0, -0.2, -0.0], rot: [0.12, 0, 0] }); // the stock
-    put(kit, new THREE.BoxGeometry(0.05, 0.22, 0.06), { c: IRON, mot: 0.3, pos: [0, 0.03, 0.03] }); // the receiver
-    put(kit, new THREE.CylinderGeometry(0.024, 0.024, 0.26, 8), { c: IRON2, mot: 0.3, pos: [0, 0.26, 0.035], c2: IRON, s: ['py', 40], duty: 0.5 }); // the finned barrel
-    put(kit, new THREE.CylinderGeometry(0.012, 0.012, 0.06, 6), { c: IRON, pos: [0, 0.41, 0.035] }); // the muzzle
-    put(kit, new THREE.BoxGeometry(0.034, 0.045, 0.1), { c: WOOD, mot: 0.6, pos: [0, -0.02, -0.04], rot: [-0.2, 0, 0] }); // the rear grip
-    put(kit, new THREE.BoxGeometry(0.034, 0.04, 0.09), { c: WOOD, mot: 0.6, pos: [0, 0.2, -0.03] }); // the front grip
-    put(kit, new THREE.CylinderGeometry(0.075, 0.075, 0.045, 12), { c: IRON, mot: 0.3, pos: [0, 0.08, -0.055], rot: [0, 0, Math.PI / 2] }); // the drum
-    put(kit, new THREE.CylinderGeometry(0.03, 0.03, 0.05, 8), { c: BRASS, pos: [0, 0.08, -0.055], rot: [0, 0, Math.PI / 2] }); // its brass hub
-    s.userData.muzzle = [0, 0.45, 0.035];
+    // a drum-fed tommy gun of the old gangster films, drawn as a cartoon: a long flat receiver, a finned barrel with a
+    // boxy compensator at the tip, a wooden fore grip and pistol grip, the round drum between them and a wooden stock
+    put(kit, new THREE.BoxGeometry(0.05, 0.25, 0.066), { c: IRON, mot: 0.3, pos: [0, 0.04, 0.055] }); // the receiver
+    put(kit, new THREE.BoxGeometry(0.03, 0.22, 0.012), { c: IRON2, mot: 0.3, pos: [0, 0.04, 0.092] }); // its top
+    put(kit, new THREE.BoxGeometry(0.04, 0.13, 0.03), { c: IRON, mot: 0.3, pos: [0, -0.02, 0.01] }); // the trigger frame
+    put(kit, new THREE.CylinderGeometry(0.017, 0.017, 0.3, 8), { c: IRON, mot: 0.3, pos: [0, 0.31, 0.05] }); // the barrel
+    put(kit, new THREE.CylinderGeometry(0.029, 0.029, 0.15, 10), { c: IRON2, c2: IRON, s: ['py', 45], duty: 0.45, mot: 0.3, pos: [0, 0.235, 0.05] }); // its cooling fins
+    put(kit, new THREE.BoxGeometry(0.044, 0.075, 0.044), { c: IRON, c2: IRON2, s: ['py', 40], duty: 0.7, mot: 0.3, pos: [0, 0.47, 0.05] }); // the compensator
+    put(kit, new THREE.BoxGeometry(0.008, 0.016, 0.022), { c: BRASS, pos: [0, 0.48, 0.08] }); // the front sight
+    put(kit, new THREE.BoxGeometry(0.022, 0.018, 0.024), { c: IRON2, pos: [0, -0.06, 0.106] }); // the rear sight
+    put(kit, new THREE.CylinderGeometry(0.011, 0.011, 0.024, 8), { c: BRASS, pos: [0, 0.09, 0.104], rot: [Math.PI / 2, 0, 0] }); // the cocking knob
+    put(kit, new THREE.BoxGeometry(0.036, 0.055, 0.11), { c: WOOD, c2: '#6a3a20', s: ['z', 55], duty: 0.75, mot: 0.6, pos: [0, 0.29, -0.015], rot: [0.12, 0, 0] }); // the fore grip, fingered
+    put(kit, new THREE.CylinderGeometry(0.086, 0.086, 0.05, 16), { c: IRON, mot: 0.3, pos: [0, 0.1, -0.058], rot: [0, 0, Math.PI / 2] }); // the drum
+    put(kit, new THREE.CylinderGeometry(0.09, 0.09, 0.012, 16), { c: IRON2, mot: 0.3, pos: [0.026, 0.1, -0.058], rot: [0, 0, Math.PI / 2] }); // its rims
+    put(kit, new THREE.CylinderGeometry(0.09, 0.09, 0.012, 16), { c: IRON2, mot: 0.3, pos: [-0.026, 0.1, -0.058], rot: [0, 0, Math.PI / 2] });
+    put(kit, new THREE.CylinderGeometry(0.03, 0.03, 0.058, 8), { c: BRASS, pos: [0, 0.1, -0.058], rot: [0, 0, Math.PI / 2] }); // its brass hub
+    put(kit, new THREE.BoxGeometry(0.034, 0.05, 0.11), { c: WOOD, mot: 0.6, pos: [0, -0.065, -0.045], rot: [-0.3, 0, 0] }); // the pistol grip
+    put(kit, new THREE.TorusGeometry(0.024, 0.006, 4, 8, Math.PI), { c: IRON, pos: [0, -0.005, -0.005], rot: [0, Math.PI / 2, Math.PI] }); // trigger guard
+    put(kit, new THREE.BoxGeometry(0.036, 0.11, 0.05), { c: WOOD, mot: 0.6, pos: [0, -0.13, 0.05] }); // the stock's neck
+    put(kit, new THREE.BoxGeometry(0.042, 0.22, 0.095), { c: WOOD, mot: 0.6, pos: [0, -0.28, 0.03], rot: [0.12, 0, 0] }); // the stock
+    put(kit, new THREE.BoxGeometry(0.046, 0.014, 0.105), { c: IRON, pos: [0, -0.393, 0.017], rot: [0.12, 0, 0] }); // its butt plate
+    s.userData.muzzle = [0, 0.51, 0.05];
   }
   finish(kit, s, 0.008);
   return s;

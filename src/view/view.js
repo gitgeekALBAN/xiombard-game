@@ -604,7 +604,17 @@ export class View {
   // a gunshot (the sim's 'shot' event): a bright tracer from the muzzle to where it hit and a flash at the muzzle, both
   // gone in a blink; my own shot kicks the gun in my hands
   shot(ev) {
-    const a = new THREE.Vector3(...ev.from), b = new THREE.Vector3(...ev.to), d = b.clone().sub(a), len = d.length();
+    // the tracer starts at the muzzle of the gun that fired: my own in first person (the one drawn at the camera, see
+    // viewmodel.js), anyone else's in their mitten; the sim's eye-level point only when no gun is drawn
+    const mine = ev.by === this.myId && this.fpNow;
+    if (mine) this.viewmodel.kick();
+    const a = new THREE.Vector3(...ev.from);
+    if (mine) this.viewmodel.muzzle(a);
+    else {
+      const e = this.ents.get(ev.by), g = e && e.groups[CP.armR].userData.guns?.find((x) => x.visible);
+      if (g) { g.updateWorldMatrix(true, false); a.fromArray(g.userData.muzzle).applyMatrix4(g.matrixWorld); }
+    }
+    const b = new THREE.Vector3(...ev.to), d = b.clone().sub(a), len = d.length();
     if (len < 0.05) return;
     const t = this.tracers.find((m) => !m.visible) || this.tracers[0];
     t.position.copy(a).addScaledVector(d, 0.5);
@@ -613,7 +623,6 @@ export class View {
     t.userData.t = 0; t.visible = true;
     const f = this.flashes.find((m) => !m.visible) || this.flashes[0];
     f.position.copy(a); f.userData.t = 0; f.visible = true; f.scale.setScalar(ev.gun === 2 ? 0.35 : 0.45);
-    if (ev.by === this.myId) this.viewmodel.kick();
   }
 
   toast(text, pos, big) {

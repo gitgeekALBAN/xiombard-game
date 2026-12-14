@@ -78,7 +78,7 @@ machine, swift boots (everyone runs 10% faster, up to 3), iron shovels (two hits
 +30), a crate (+3 boards, +6 nails) or bullets; anything else is nothing. In the north-east corner the **mummy's shop**
 (`MORGUE.shop`): a mummy behind a counter (a clerk-style character, `mummy` in `view/clerks.js`, its bandages painted by
 suit kind 6 in `chars/material.js`), the guns on the wall, "GUNS & GOODS" over it. E opens its list (`SHOP`, the outfit
-choice's panel; keys 1-3): a pistol (12 bullets), a tommy gun (60, it takes the pistol's place), bullets (24); all free for
+choice's panel; keys 1-3): a pistol (12 bullets), a tommy gun (60); a gun bought takes the place of the one in hand, either way, bullets (24); all free for
 now (prices in `SHOP`, decided 2026-12-14). **Guns:** G takes the gun out or puts it away (GUN on a touch screen); while it is out a click (or the shovel's E or
 GRAB) shoots (`shoot` in the sim): a bullet goes where you look with a little aim help (`TUNING.gunCone`), walls stop it,
 a zombie hit is knocked down like a shovel blow (a special takes three), a live crocodile is stunned, friends are never
