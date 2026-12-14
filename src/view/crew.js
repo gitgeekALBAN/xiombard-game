@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Character } from '../chars/index.js';
 import { CP, NCREW, shovelHoldDir } from '../shared/crew.js';
-import { keyLight } from '../shaders/toon.js';
+import { keyLight, toon } from '../shaders/toon.js';
+import { part } from './models/common.js';
 import { buildShovel, buildHammer, buildGun } from './models/shovel.js';
 import { buildCharmStack } from './models/charms.js';
 
@@ -36,6 +37,11 @@ export function buildCrew(rig, opts = {}) {
     hammer.visible = false;
     groups[CP.armR].add(hammer);
     groups[CP.armR].userData.hammer = hammer;
+    // a coin from the sack, held up between the mitten's fingers on its way to the slot machine
+    const coin = part(new THREE.CylinderGeometry(0.06, 0.06, 0.014, 14), toon('#ffd65a'), { outline: 0.006 });
+    coin.position.copy(hand); coin.rotation.set(Math.PI / 2, 0, 0); coin.visible = false;
+    groups[CP.armR].add(coin);
+    groups[CP.armR].userData.coin = coin;
     // the guns from the mummy's shop, in the same grip, barrel where the blade would be
     groups[CP.armR].userData.guns = [1, 2].map((g) => {
       const gun = buildGun(g);

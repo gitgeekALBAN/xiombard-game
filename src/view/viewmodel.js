@@ -34,6 +34,10 @@ export function createViewmodel(camera) {
   gunGrip.visible = false;
   root.add(gunGrip);
   let kickT = 9;
+  // a coin from the sack, held up in front of the eye between finger and thumb (instead of the shovel)
+  const coinVm = part(new THREE.CylinderGeometry(0.03, 0.03, 0.006, 16), toon('#ffe680'), { rot: [Math.PI / 2, 0, 0], outline: 0.004 });
+  coinVm.visible = false;
+  root.add(coinVm);
   root.add(tool);
   root.visible = false;
   camera.add(root);
@@ -73,10 +77,12 @@ export function createViewmodel(camera) {
       gunGrip.add(mitten.userData.twin2);
     },
     // show: draw it at all; speed: how fast you are moving (m/s); dig, swing: what the simulation says you are doing
-    update(dt, { show, speed, dig, swing, hammer: hm, gun = 0 }) {
+    update(dt, { show, speed, dig, swing, hammer: hm, gun = 0, coin = false }) {
       root.visible = show;
-      const armed = gun > 0 && !hm;
-      hammerGrip.visible = !!hm; tool.visible = !hm && !armed; gunGrip.visible = armed;
+      const armed = gun > 0 && !hm, held = coin && !hm && !armed;
+      hammerGrip.visible = !!hm; tool.visible = !hm && !armed && !held; gunGrip.visible = armed;
+      coinVm.visible = held;
+      if (held) { coinVm.position.set(0.16, -0.16 + Math.sin(time * 1.6) * 0.004, -0.4); coinVm.rotation.set(Math.PI / 2 - 0.25, 0, time * 0.6); } // it glints as it turns
       guns.forEach((g, i) => { g.visible = gun === i + 1; });
       if (armed) { // held out ahead, low and to the right; a kick back and up on every shot
         kickT += dt;

@@ -68,9 +68,11 @@ out cold): close the lid, nail it, bury it — the coffin's `passenger` is then 
 wriggles out of your arms now and then.
 A body let go over a free station table is laid out straight on it (`tableAssist`), like a body dropped at a coffin.
 **The office's corners (decided 2026-12-14):** the empty cabinets are open shelves stocked with jars, bottles, books,
-boxes and candles (`kind: 'shelf'` in `MORGUE.office`). In the south-east corner a **slot machine** (`MORGUE.slot`): E pays a
-coin and pulls the lever (`spinSlot`/`updateSlot`; the crew's coins sit in a burlap sack beside it, a tag on its rope
-says how many and loose coins lie spilled round it, `kind: 'sack'`), three reels (a canvas in `view/morgue.js`) stop one after another
+boxes and candles (`kind: 'shelf'` in `MORGUE.office`). In the south-east corner a **slot machine** (`MORGUE.slot`): the crew's coins sit in a burlap sack beside it
+(a tag on its rope says how many, loose coins lie spilled round it, `kind: 'sack'`): E at the sack takes one coin in
+hand (one at a time, E again puts it back; it falls back into the sack if you are knocked over: `sackKey`, `p.token`,
+drawn in the mitten and in `vmScene`), and E at the machine with a coin in hand drops it in and pulls the lever
+(`spinSlot`/`updateSlot`), three reels (a canvas in `view/morgue.js`) stop one after another
 (`TUNING.slotSpin`); three of a kind wins its `SLOT` prize: $10, a $30 jackpot, a crocodile (live or dead) by the
 machine, swift boots (everyone runs 10% faster, up to 3), iron shovels (two hits on a special), iron hinges (both gates
 +30), a crate (+3 boards, +6 nails) or bullets; anything else is nothing. In the north-east corner the **mummy's shop**

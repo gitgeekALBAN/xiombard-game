@@ -335,7 +335,9 @@ export class View {
         const p = pl.get(e.id);
         const sh = e.groups[CP.armR].userData.shovel;
         const own = e.id === this.myId && this.fpNow, hm = e.groups[CP.armR].userData.hammer;
-        if (sh && p) sh.visible = !p.busy && !p.hm && !p.arm && !own; // always in hand, except when both mittens are full (your own is the one at the camera)
+        if (sh && p) sh.visible = !p.busy && !p.hm && !p.arm && !p.tok && !own; // always in hand, except when both mittens are full (your own is the one at the camera)
+        const coin = e.groups[CP.armR].userData.coin;
+        if (coin && p) coin.visible = !!p.tok && !p.busy && !p.hm && !own; // a coin from the sack, in place of the shovel
         const guns = e.groups[CP.armR].userData.guns;
         if (guns && p) guns.forEach((g, i) => { g.visible = !!p.arm && p.gun === i + 1 && !p.busy && !p.hm && !own; }); // a gun out takes the shovel's place
         if (hm && p) hm.visible = !!p.hm && !own; // the hammer while nailing or repairing
@@ -482,7 +484,7 @@ export class View {
     const moved = Math.hypot(this.camTarget.x - this.lastEye.x, this.camTarget.z - this.lastEye.z) / Math.max(dt, 1e-3);
     this.lastEye.copy(this.camTarget);
     this.fpNow = fp && !this.debugCam;
-    this.viewmodel.update(dt, { show: this.fpNow && !!meState && !meState.busy, speed: Math.min(moved, 8), dig: !!meState?.dig, swing: !!meState?.sw, hammer: !!meState?.hm, gun: meState && meState.arm ? meState.gun : 0 });
+    this.viewmodel.update(dt, { show: this.fpNow && !!meState && !meState.busy, speed: Math.min(moved, 8), dig: !!meState?.dig, swing: !!meState?.sw, hammer: !!meState?.hm, gun: meState && meState.arm ? meState.gun : 0, coin: !!meState?.tok });
     this.viewmodel.updateCharm(dt, { fp: this.fpNow && !!meState, ch: meState ? meState.ch ?? -1 : -1, chant: !!meState?.chant });
     if (this.debugCam) this._sunFocus.set(...this.debugCam.t); else this._sunFocus.copy(this.camTarget);
     this.sun.update(this.renderer, this.scene, this._sunFocus, this.post.quality === 'high' ? 1 : 2, [this.world.morgue.roof], this.time);

@@ -365,13 +365,24 @@ export class Sim {
   // The slot machine: E in front of it pays a coin and pulls the lever; the prize is drawn at once and shown when the
   // reels stop (TUNING.slotSpin). Three of a kind wins (SLOT), anything else is nothing.
   near(p, [x, z], r) { const q = p.body.position; return !p.rag && Math.hypot(q.x - x, q.z - z) < r; }
-  atSlot(p) { return this.near(p, MORGUE.slot.use, 0.75); }
+  // the slot machine or the sack beside it, whichever you stand nearer (they are side by side)
+  atSlot(p) { const q = p.body.position, [sx, sz] = MORGUE.slot.use, [kx, kz] = MORGUE.sack.use; return this.near(p, MORGUE.slot.use, 0.75) && Math.hypot(q.x - sx, q.z - sz) <= Math.hypot(q.x - kx, q.z - kz); }
+  atSack(p) { return this.near(p, MORGUE.sack.use, 0.75) && !this.atSlot(p); }
+  // E at the sack: take one coin in hand (one at a time), or put the one in hand back
+  sackKey(p) {
+    const pos = [12.4, 1.0, 7.3];
+    if (p.token) { p.token = false; this.coins++; this.emit('toast', { text: 'Back in the sack', pos }); this.emit('sfx', { name: 'coin', pos }); return; }
+    if (this.coins < 1) { this.emit('toast', { text: 'The sack is empty. Hand odd deliveries in at the windows', pos }); this.emit('sfx', { name: 'buzzer', pos }); return; }
+    this.coins--; p.token = true;
+    this.emit('toast', { text: 'A coin! Drop it in the slot machine', pos });
+    this.emit('sfx', { name: 'coin', pos });
+  }
   atShop(p) { return this.near(p, MORGUE.shop.use, 0.95); }
   spinSlot(p) {
     const sl = this.slot, pos = [MORGUE.slot.x - 0.3, 1.9, MORGUE.slot.z];
     if (this.time - sl.t < TUNING.slotSpin) return;
-    if (this.coins < 1) { this.emit('toast', { text: 'No coins. Hand odd deliveries in at the windows', pos }); this.emit('sfx', { name: 'buzzer', pos }); return; }
-    this.coins--;
+    if (!p.token) { this.emit('toast', { text: this.coins ? 'Take a coin from the sack first' : 'No coins. Hand odd deliveries in at the windows', pos }); this.emit('sfx', { name: 'buzzer', pos }); return; }
+    p.token = false; // into the slot it goes
     const W = { skull: 26, coin: 18, bag: 5, croc: 11, boot: 8, shovel: 8, gate: 8, crate: 10, bullet: 6 };
     if (this.upg.boots >= 3) W.boot = 0;
     if (this.upg.shovel >= 1) W.shovel = 0;
@@ -645,7 +656,7 @@ export class Sim {
     });
     return p;
   }
-  removePlayer(id) { const p = this.byId(id); if (p) { if (p.grave) this.plots[p.grave.plot].friend = null; this.drop(p); this.removeEnt(p); } }
+  removePlayer(id) { const p = this.byId(id); if (p) { if (p.token) this.coins++; if (p.grave) this.plots[p.grave.plot].friend = null; this.drop(p); this.removeEnt(p); } }
   setInput(id, inp) {
     const p = this.byId(id);
     if (!p) return;
@@ -2417,6 +2428,7 @@ export class Sim {
       else if (this.time - p.ragT > 0.6 && !p.ko) this.getUp(p); // knocked out: Space, a friend's shovel or time
     }
     if (p.grave) { for (const k of ['g', 'th', 'fl', 'pk', 'us', 'wk', 'qk', 'sp']) last[k] = inp[k]; this.updateGrave(p); return; } // buried alive: nothing to do but dig
+    if (p.rag && p.token) { p.token = false; this.coins++; } // a coin dropped falls back into the crew's pot
     if (p.rag) {
       last.g = inp.g; last.th = inp.th;
       if (p.ko) { // knocked out: Space mashed fills the ring (koPresses), or wait koTime; not while a friend carries you
@@ -2479,7 +2491,8 @@ export class Sim {
     if (inp.g !== last.g) {
       last.g = inp.g;
       const wk = this.windowNear(p);
-      if (!p.grab && this.atSlot(p)) this.spinSlot(p); // the slot machine: a coin a pull
+      if (!p.grab && this.atSlot(p)) this.spinSlot(p); // the slot machine: the coin in hand goes in, the lever comes down
+      else if (!p.grab && this.atSack(p)) this.sackKey(p); // the coin sack: one coin into your hand (or back)
       else if (!p.grab && !p.shop && this.atShop(p)) this.openShop(p); // the mummy's shop
       else if (wk && this.windows[wk].state === 'closed') this.ringBell(wk); // a shut window: E rings its bell (even with your hands full)
       else if (p.grab) this.drop(p, true);
@@ -2709,7 +2722,9 @@ export class Sim {
     }
     if (this.whackable(p).length) return p.gun && p.armed ? 'Click to shoot!' : 'Click to whack!';
     if (p.shop) return `Cash $${this.cash}: wheel and E, or keys 1-3 · Q to cancel`;
-    if (this.atSlot(p)) return this.time - this.slot.t < TUNING.slotSpin ? 'The reels spin...' : `E: pull the lever (1 coin · you have ${this.coins})`;
+    if (this.atSlot(p)) return this.time - this.slot.t < TUNING.slotSpin ? 'The reels spin...' : p.token ? 'E: drop the coin in and pull the lever' : this.coins ? 'Take a coin from the sack beside it (E there)' : 'No coins: hand odd deliveries in at the windows';
+    if (this.atSack(p)) return p.token ? 'E: put the coin back' : this.coins ? `E: take a coin (${this.coins} in the sack)` : 'The sack is empty: hand odd deliveries in at the windows';
+    if (p.token && !p.grab) return 'A coin in hand: the slot machine is in the office corner';
     if (this.atShop(p)) return `E: the mummy's shop (cash $${this.cash})`;
     const m = this.morgueHint(p);
     if (m) return m;
@@ -2808,6 +2823,7 @@ export class Sim {
       bed: this.cargoInBed().map((e) => e.id), // bodies riding in the hearse: not drawn (the doors stay shut), counted on the hatch sign
       players: this.ents.filter((e) => e.kind === 'digger').map((e) => ({
         id: e.id, name: e.name, color: e.color, hint: e.hint, rag: !!e.rag, dig: e.digging && (e.tool === 'dig' || e.tool === 'fill'),
+        tok: e.token ? 1 : 0, // a coin from the sack in hand
         gun: e.gun || 0, arm: e.gun && e.armed ? 1 : 0, ammo: e.ammo || 0, shop: e.shop ? 1 : 0, // the gun owned (1 pistol, 2 tommy gun), out, bullets; the shop's list is open
         choose: e.choose ? 1 : 0, card: e.card || null, // choose: the outfit choice is open
         nm: e.naming ? e.naming.names : null, // the registry desk's choice of names is open

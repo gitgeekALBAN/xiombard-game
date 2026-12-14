@@ -76,6 +76,7 @@ export const MORGUE = {
   // the slot machine in the south-east corner (a coin a spin) and the mummy's shop counter in the north-east corner:
   // E in front of either (the spot a digger stands on)
   slot: { x: 12.6, z: 6.62, use: [11.95, 6.7] },
+  sack: { use: [11.95, 7.4] }, // where a digger stands to take a coin out of the sack beside the machine
   shop: { x: 12.4, z: 11.75, use: [10.85, 11.75] },
   office: [ // clerk's desk, the stocked shelves, the slot machine and the shop counter in the east end: furniture you bump into
     { c: [8.6, 0.4, 11.5], h: [0.85, 0.4, 0.4], kind: 'desk' },
