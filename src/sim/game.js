@@ -417,7 +417,7 @@ export class Sim {
   }
   openShop(p) {
     p.shop = true;
-    this.emit('toast', { text: '"Mmmhh... guns. Cash only."', pos: [MORGUE.shop.x, 2.1, MORGUE.shop.z] });
+    this.emit('toast', { text: SHOP.some((it) => it.price) ? '"Mmmhh... guns. Cash only."' : '"Mmmhh... guns. Take what you like."', pos: [MORGUE.shop.x, 2.1, MORGUE.shop.z] });
     this.emit('sfx', { name: 'groan', pos: [MORGUE.shop.x, 1.6, MORGUE.shop.z] });
   }
   buy(p, i) {
@@ -2722,11 +2722,11 @@ export class Sim {
       return 'Lay them in a coffin · E to drop · Right-click to throw';
     }
     if (this.whackable(p).length) return p.gun && p.armed ? 'Click to shoot!' : 'Click to whack!';
-    if (p.shop) return `Cash $${this.cash}: wheel and E, or keys 1-3 · Q to cancel`;
+    if (p.shop) return `${SHOP.some((it) => it.price) ? `Cash $${this.cash}: ` : ''}wheel and E, or keys 1-3 · Q to cancel`;
     if (this.atSlot(p)) return this.time - this.slot.t < TUNING.slotSpin ? 'The reels spin...' : p.token ? 'E: drop the coin in and pull the lever' : this.coins ? 'Take a coin from the sack beside it (E there)' : 'No coins: hand odd deliveries in at the windows';
     if (this.atSack(p)) return p.token ? 'E: put the coin back' : this.coins ? `E: take a coin (${this.coins} in the sack)` : 'The sack is empty: hand odd deliveries in at the windows';
     if (p.token && !p.grab) return 'A coin in hand: the slot machine is in the office corner';
-    if (this.atShop(p)) return `E: the mummy's shop (cash $${this.cash})`;
+    if (this.atShop(p)) return SHOP.some((it) => it.price) ? `E: the mummy's shop (cash $${this.cash})` : "E: the mummy's shop (free guns)";
     const m = this.morgueHint(p);
     if (m) return m;
     if (p.candle != null) return 'Candles: wheel to choose · E to confirm, step by step · Q: back';

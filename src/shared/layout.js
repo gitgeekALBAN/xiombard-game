@@ -129,11 +129,11 @@ export const ODDITIES = [
   { id: 'crocDead', label: 'Dead crocodile', window: 'lost', cash: 40, h: [0.8, 0.14, 0.2], mass: 45 },
   { id: 'crocLive', label: 'Live crocodile', window: 'police', cash: 0, h: [0.8, 0.14, 0.2], mass: 45, live: true },
 ];
-// The mummy's shop (cash): a gun, and bullets for it. The tommy gun takes the place of the pistol.
+// The mummy's shop: a gun, and bullets for it (a price of 0 is free). The tommy gun takes the place of the pistol.
 export const SHOP = [
-  { id: 'pistol', label: 'Pistol', price: 15, ammo: 12, gun: 1 },
-  { id: 'tommy', label: 'Tommy gun', price: 40, ammo: 60, gun: 2 },
-  { id: 'ammo', label: 'Box of bullets', price: 5, ammo: 24, gun: 0 },
+  { id: 'pistol', label: 'Pistol', price: 0, ammo: 12, gun: 1 }, // free for now (decided 2026-12-14)
+  { id: 'tommy', label: 'Tommy gun', price: 0, ammo: 60, gun: 2 },
+  { id: 'ammo', label: 'Box of bullets', price: 0, ammo: 24, gun: 0 },
 ];
 // The slot machine's reels: three of a kind wins that prize (the sim draws it, the view paints the symbols).
 export const SLOT = [

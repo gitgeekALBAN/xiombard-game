@@ -348,10 +348,10 @@ function renderWardrobe(me) {
   el.classList.toggle('show', open);
   el.innerHTML = '';
   if (!open) return;
-  const items = names || (shop ? SHOP.map((o) => `${o.label} · $${o.price}${o.gun ? ` · ${o.ammo} bullets` : ''}`) : OUTFITS.map((o) => o.label));
+  const items = names || (shop ? SHOP.map((o) => `${o.label} · ${o.price ? '$' + o.price : 'free'}${o.gun ? ` · ${o.ammo} bullets` : ''}`) : OUTFITS.map((o) => o.label));
   choiceN = items.length;
   el.innerHTML = `<h3>${names ? 'WRITE ON THE TOE TAG' : shop ? 'THE MUMMY SELLS' : 'DRESS THEM IN'}</h3>` + items.map((t, i) => `<button data-i="${i}"><kbd>${i + 1}</kbd>${escapeHtml(t)}</button>`).join('')
-    + `<small>${names ? 'check the name on the note<br>' : shop ? 'cash only · G takes the gun out or puts it away<br>' : ''}${touch.active ? 'tap one · THROW to cancel' : 'wheel to choose · E or click to take · 1-' + items.length + ' · Q to cancel'}</small>`;
+    + `<small>${names ? 'check the name on the note<br>' : shop ? 'G takes the gun out or puts it away<br>' : ''}${touch.active ? 'tap one · THROW to cancel' : 'wheel to choose · E or click to take · 1-' + items.length + ' · Q to cancel'}</small>`;
   choiceSel = 0;
   showChoice();
   el.querySelectorAll('button').forEach((b, i) => b.addEventListener('pointerenter', () => { choiceSel = i; showChoice(); }));
