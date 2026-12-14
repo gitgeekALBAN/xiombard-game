@@ -94,7 +94,7 @@ export class Sim {
     this.acc = 0;
     this.score = 0;   // peace points
     this.cash = 0;    // money: the day's quota, odd things buried quietly, the slot machine; spent at the mummy's shop
-    this.coins = 0;   // from the clerks at the hand-in windows; one a spin at the slot machine
+    this.coins = TUNING.startCoins; // in the sack by the slot machine: a few to start, more each morning and at the hand-in windows; one a spin at the slot machine
     this.upg = { boots: 0, shovel: 0 }; // won at the slot machine: faster running, a harder shovel
     this.slot = { t: -99, r: [0, 1, 2], prize: -1, paid: true }; // the reels: when they were pulled, where they stop, the prize (index into SLOT, -1 none)
     this.rain = this.forceRain != null ? !!+this.forceRain : false; // the weather: a wet day and night (see startDay)
@@ -2656,7 +2656,8 @@ export class Sim {
           t.supplies = false;
           this.nails += TUNING.morningNails;
           this.boards += TUNING.morningBoards;
-          this.emit('toast', { text: `+${TUNING.morningNails} nails, +${TUNING.morningBoards} boards`, pos: [MORGUE.crate.x, 1.6, MORGUE.crate.z] });
+          this.coins += TUNING.morningCoins; // into the sack by the slot machine
+          this.emit('toast', { text: `+${TUNING.morningNails} nails, +${TUNING.morningBoards} boards, +${TUNING.morningCoins} coins`, pos: [MORGUE.crate.x, 1.6, MORGUE.crate.z] });
         }
       }
     } else if (t.state === 'wait') {

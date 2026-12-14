@@ -14,6 +14,8 @@ export const TUNING = {
   startNails: 18,
   morningBoards: 3,       // the morning hearse brings these
   morningNails: 6,
+  startCoins: 3,          // coins in the sack by the slot machine at the start of a run
+  morningCoins: 2,        // ... and the morning hearse drops a couple more in
 
   // --- day and night ---
   dayLen: (day) => Math.min(480, 150 + 90 * (day - 1)), // 2:30, 4:00, 5:30, 7:00, then 8:00
