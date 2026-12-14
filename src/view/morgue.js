@@ -10,6 +10,7 @@ import { MORGUE, ROAD_Z, SLOT, OUTFITS, RITES, morgueBoxes, TRAPS, FENCE_SECTION
 import { drawCharm } from './models/charms.js';
 import { buildClerk } from './clerks.js';
 import { buildGun } from './models/shovel.js';
+import { TUNING } from '../shared/tuning.js';
 import { buildShafts } from './shafts.js';
 
 // The morgue and what the night does to the yard.
@@ -715,7 +716,7 @@ export function buildYardDamage(scene, fence) {
       w(G.box, MAT.iron, M(pos, sprung ? [0, 0, a + Math.PI / 2] : [0, -side * a, 0], [0.03, 0.03, 0.09]), 0);
       if (i % 2 === 0) w(G.cone4, teeth, M([pos[0], pos[1] + (sprung ? 0 : 0.05), pos[2] - (sprung ? 0 : side * 0.03)], sprung ? [0, 0, a + Math.PI] : [0, 0, 0], [0.02, 0.06, 0.02]), 0);
     }
-    const m = new THREE.InstancedMesh(mergeGeometries(b.geos), paintMat(), TRAPS.length);
+    const m = new THREE.InstancedMesh(mergeGeometries(b.geos), paintMat(), TRAPS.length + TUNING.maxSnares); // the yard's and the bought ones
     m.count = 0;
     m.frustumCulled = false;
     m.name = 'traps-' + kind;
@@ -724,6 +725,7 @@ export function buildYardDamage(scene, fence) {
   });
   const trapAt = TRAPS.map(([x, z], i) => M([x, 0, z], [0, rng(900 + i)() * 6.3, 0]));
   let trapKey = '', fenceKey = '';
+  const snareAt = new THREE.Matrix4();
 
   const section = (m) => fenceSectionAt(m.elements[12], m.elements[14]);
   const bars = fence.bars.mats.map((base) => ({ base, sec: section(base) }));
@@ -732,13 +734,17 @@ export function buildYardDamage(scene, fence) {
 
   return {
     set(st) {
-      const tk = (st.traps || []).join(',');
+      const tk = (st.traps || []).join(',') + '|' + (st.snares || []).map((v) => v.join(':')).join(',');
       if (tk !== trapKey) {
         trapKey = tk;
         const n = [0, 0, 0];
         (st.traps || []).forEach((v, i) => { // v = snaps left * 2 + armed
           const k = v >> 1 <= 0 ? 2 : v & 1 ? 0 : 1;
           if (trapAt[i]) looks[k].setMatrixAt(n[k]++, trapAt[i]);
+        });
+        (st.snares || []).forEach(([x, z, hp, held], i) => { // bought traps: open, or shut on a zombie; nearly broken ones look it
+          const k = hp <= 3 ? 2 : held ? 1 : 0;
+          if (n[k] < looks[k].instanceMatrix.count) looks[k].setMatrixAt(n[k]++, snareAt.makeRotationY(i * 2.39).setPosition(x, 0, z));
         });
         looks.forEach((m, k) => { m.count = n[k]; m.instanceMatrix.needsUpdate = true; });
       }

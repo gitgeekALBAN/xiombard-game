@@ -152,14 +152,14 @@ export function buildHammer() {
   const WOOD = '#9a6a42', IRON = '#5b5868', GRIP = '#3a2a45';
   put(kit, new THREE.CylinderGeometry(0.019, 0.024, 0.4, 7), { c: WOOD, mot: 0.5, pos: [0, 0.13, 0] }); // the handle
   put(kit, new THREE.CylinderGeometry(0.03, 0.03, 0.13, 7), { c: GRIP, mot: 0.6, pos: [0, -0.02, 0] }); // the cloth grip
-  put(kit, new THREE.BoxGeometry(0.12, 0.07, 0.065), { c: IRON, mot: 0.3, pos: [0.015, 0.34, 0] }); // the head
-  put(kit, new THREE.CylinderGeometry(0.045, 0.04, 0.07, 10), { c: IRON, mot: 0.3, pos: [0.105, 0.34, 0], rot: [0, 0, Math.PI / 2] }); // the round face
-  put(kit, new THREE.CylinderGeometry(0.048, 0.048, 0.012, 10), { c: '#9a98a8', mot: 0.2, pos: [0.144, 0.34, 0], rot: [0, 0, Math.PI / 2] }); // its worn striking surface
-  // the split claw: two short tines bending back and down from the head
-  for (const z of [-0.017, 0.017]) {
-    put(kit, new THREE.BoxGeometry(0.05, 0.022, 0.016), { c: IRON, mot: 0.3, pos: [-0.065, 0.335, z], rot: [0, 0, -0.25] });
-    put(kit, new THREE.BoxGeometry(0.045, 0.018, 0.014), { c: IRON, mot: 0.3, pos: [-0.1, 0.315, z], rot: [0, 0, -0.75] });
-  }
+  put(kit, new THREE.BoxGeometry(0.1, 0.056, 0.05), { c: IRON, mot: 0.3, pos: [0.02, 0.34, 0] }); // the head
+  put(kit, new THREE.CylinderGeometry(0.028, 0.032, 0.045, 10), { c: IRON, mot: 0.3, pos: [0.085, 0.34, 0], rot: [0, 0, Math.PI / 2] }); // its neck
+  put(kit, new THREE.CylinderGeometry(0.036, 0.036, 0.022, 10), { c: IRON, mot: 0.3, pos: [0.115, 0.34, 0], rot: [0, 0, Math.PI / 2] }); // the round face
+  put(kit, new THREE.CylinderGeometry(0.034, 0.034, 0.006, 10), { c: '#9a98a8', mot: 0.2, pos: [0.128, 0.34, 0], rot: [0, 0, Math.PI / 2] }); // its worn striking surface
+  // the claw: one piece out of the back of the head, thinning as it curls back and down
+  put(kit, new THREE.BoxGeometry(0.05, 0.046, 0.046), { c: IRON, mot: 0.3, pos: [-0.05, 0.337, 0], rot: [0, 0, -0.2] });
+  put(kit, new THREE.BoxGeometry(0.045, 0.032, 0.04), { c: IRON, mot: 0.3, pos: [-0.086, 0.322, 0], rot: [0, 0, -0.55] });
+  put(kit, new THREE.BoxGeometry(0.036, 0.02, 0.034), { c: IRON, mot: 0.3, pos: [-0.108, 0.298, 0], rot: [0, 0, -0.95] });
   finish(kit, s, 0.009);
   return s;
 }

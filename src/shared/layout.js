@@ -134,6 +134,7 @@ export const SHOP = [
   { id: 'pistol', label: 'Pistol', price: 0, ammo: 12, gun: 1 }, // free for now (decided 2026-12-14)
   { id: 'tommy', label: 'Tommy gun', price: 0, ammo: 60, gun: 2 },
   { id: 'ammo', label: 'Box of bullets', price: 0, ammo: 24, gun: 0 },
+  { id: 'trap', label: 'Bear trap', price: 0, ammo: 0, gun: 0, trap: 1 }, // T sets it at your feet (TUNING.snareHp)
 ];
 // The slot machine's reels: three of a kind wins that prize (the sim draws it, the view paints the symbols).
 export const SLOT = [

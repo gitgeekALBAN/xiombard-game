@@ -133,6 +133,7 @@ export class Sim {
     this.fence = FENCE_SECTIONS.map((f) => ({ ...f, hp: FENCE_HP, bodies: [], bashSfx: 0 }));
     this.fence.forEach((f) => this.buildFence(f));
     this.traps = TRAPS.map(([x, z]) => ({ x, z, dur: TRAP_DUR, armed: true, rearm: 0 }));
+    this.snares = []; // bear traps bought from the mummy and set by the crew: { x, z, hp, held (a zombie) }
     // the two road gates: open by day, a body across the opening by night (see updateGates)
     this.gates = GATES.map((g) => ({ ...g, hp: TUNING.gateHp, open: true, body: null, work: 0, patches: 0, bashSfx: 0 }));
     this.coffinStock = TUNING.coffinStock + 1; // one of them goes straight onto the stock table
@@ -424,14 +425,71 @@ export class Sim {
     const it = SHOP[i], pos = [MORGUE.shop.x - 0.6, 2.0, MORGUE.shop.z];
     if (!it || !p.shop) return;
     p.shop = null;
-    if (!it.gun && !p.gun) { this.emit('toast', { text: 'Bullets? Buy a gun first', pos }); return; }
-    if (it.gun && p.gun === it.gun) { this.emit('toast', { text: p.gun === 2 ? 'You have the tommy gun already' : 'You have a pistol already', pos }); return; } // another gun swaps for the one you hold
+    const owned = this.ownedGuns(p);
+    if (it.trap) {
+      if (this.cash < it.price) { this.emit('toast', { text: `Not enough cash: the ${it.label.toLowerCase()} is $${it.price}`, pos }); return; }
+      this.cash -= it.price; p.traps = (p.traps || 0) + 1;
+      this.emit('toast', { text: `Bear trap (${p.traps})! T sets it at your feet`, pos, big: true });
+      this.emit('sfx', { name: 'coin', pos });
+      return;
+    }
+    if (!it.gun && !owned) { this.emit('toast', { text: 'Bullets? Buy a gun first', pos }); return; }
+    if (it.gun && owned & (1 << it.gun)) { this.emit('toast', { text: (it.gun === 2 ? 'You have the tommy gun already' : 'You have a pistol already') + ': the wheel switches', pos }); return; }
     if (this.cash < it.price) { this.emit('toast', { text: `Not enough cash: the ${it.label.toLowerCase()} is $${it.price}`, pos }); this.emit('sfx', { name: 'buzzer', pos }); return; }
     this.cash -= it.price;
-    if (it.gun) { p.gun = it.gun; p.armed = true; }
+    if (it.gun) { p.owned = owned | (1 << it.gun); p.gun = it.gun; p.armed = true; } // you keep both guns: the wheel switches
     p.ammo = (p.ammo || 0) + it.ammo;
-    this.emit('toast', { text: it.gun ? `${it.label}! G puts it away · click to shoot` : `+${it.ammo} bullets`, pos, big: !!it.gun });
+    this.emit('toast', { text: it.gun ? `${it.label}! Click to shoot · wheel or G for the shovel` : `+${it.ammo} bullets`, pos, big: !!it.gun });
     this.emit('sfx', { name: 'coin', pos });
+  }
+  ownedGuns(p) { return p.owned || (p.gun ? 1 << p.gun : 0); } // bit 1 the pistol, bit 2 the tommy gun
+  // The mouse wheel: shovel -> pistol -> tommy gun (the ones you own) and round again
+  cycleWeapon(p, d) {
+    const own = this.ownedGuns(p), list = [0, 1, 2].filter((g) => !g || own & (1 << g));
+    if (list.length < 2) return;
+    const cur = p.gun && p.armed ? p.gun : 0;
+    const next = list[(((list.indexOf(cur) + d) % list.length) + list.length) % list.length];
+    if (next) { p.gun = next; p.armed = true; } else p.armed = false;
+    this.emit('sfx', { name: 'click', pos: [p.body.position.x, 1.4, p.body.position.z] });
+  }
+  // T: a bear trap from your pocket set at your feet (outside, not on the road through a gate)
+  setSnare(p) {
+    const q = p.body.position, pos = [q.x, 2.0, q.z];
+    if (!(p.traps > 0)) { this.emit('toast', { text: 'No traps. The mummy in the office sells them', pos }); return; }
+    if (p.rag || p.grab) return;
+    if (insideMorgue(q.x, q.z, 0.3)) { this.emit('toast', { text: 'Not indoors: set it in the yard', pos }); return; }
+    if (this.snares.length >= TUNING.maxSnares) { this.emit('toast', { text: 'Enough traps out there', pos }); return; }
+    if (this.snares.some((s) => Math.hypot(s.x - q.x, s.z - q.z) < 0.8)) { this.emit('toast', { text: 'Too close to another trap', pos }); return; }
+    p.traps--;
+    const yaw = p.yaw || 0;
+    this.snares.push({ x: q.x + Math.sin(yaw) * 0.7, z: q.z + Math.cos(yaw) * 0.7, hp: TUNING.snareHp, held: null });
+    this.emit('toast', { text: `Trap set${p.traps ? ` (${p.traps} left)` : ''}`, pos });
+    this.emit('sfx', { name: 'bonk', pos: [q.x, 0.3, q.z] });
+  }
+  // a zombie in a bought trap: it stands there and hits the trap (TUNING.snareHitEvery) until the trap breaks
+  // (TUNING.snareHp), then walks on. True while it is held.
+  snareHold(e, h) {
+    const z = e.z, s = z.snare, b = z.body, q = b.position;
+    if (!s) return false;
+    if (s.hp <= 0 || !this.snares.includes(s) || Math.hypot(q.x - s.x, q.z - s.z) > 1.3) { if (s.held === e) s.held = null; z.snare = null; return false; }
+    const k = Math.min(1, h * 6);
+    b.velocity.x += ((s.x - q.x) * 4 - b.velocity.x) * k; b.velocity.z += ((s.z - q.z) * 4 - b.velocity.z) * k; // its foot stays in the jaws
+    z.speed = 0; z.digging = false; z.bashGate = null;
+    if (z.mode === 'attack') {
+      const a = this.attackOf(z);
+      if (!z.hit && a >= 0.6) {
+        z.hit = true;
+        s.hp -= z.def.special ? 2 : 1;
+        this.emit('sfx', { name: 'bonk', pos: [s.x, 0.3, s.z] });
+        if (s.hp <= 0) {
+          this.snares.splice(this.snares.indexOf(s), 1); z.snare = null;
+          this.emit('toast', { text: 'The trap broke!', pos: [s.x, 1.4, s.z] });
+          this.emit('puff', { pos: [s.x, 0.3, s.z], kind: 0 });
+        }
+      }
+      if (a >= 1) z.mode = 'walk';
+    } else if (this.time > (z.snareT || 0)) { z.mode = 'attack'; z.t = this.time; z.hit = false; z.snareT = this.time + TUNING.snareHitEvery; }
+    return true;
   }
   // A shot: a bullet goes where you look, a little aim help (TUNING.gunCone) finds the zombie (or live crocodile) there;
   // walls stop it. A zombie hit is knocked down like a shovel blow (a special takes three); a crocodile is stunned.
@@ -1248,6 +1306,14 @@ export class Sim {
     const z = e.z;
     if (z.mode !== 'walk' && z.mode !== 'attack') return false;
     const q = z.body.position;
+    for (const s of this.snares) { // a bought trap holds it (see snareHold)
+      if (s.held && (s.held.z?.snare !== s || !this.ents.includes(s.held))) s.held = null;
+      if (s.held || z.snare || Math.hypot(q.x - s.x, q.z - s.z) >= 0.55) continue;
+      s.held = e; z.snare = s; z.mode = 'walk'; z.snareT = this.time + 0.5;
+      this.emit('toast', { text: 'SNAP! Caught', pos: [s.x, 1.4, s.z] });
+      this.emit('sfx', { name: 'bonk', pos: [s.x, 0.3, s.z] });
+      return true;
+    }
     for (const t of this.traps) {
       if (!t.armed || t.dur <= 0 || Math.hypot(q.x - t.x, q.z - t.z) >= 0.6) continue;
       t.armed = false;
@@ -2099,6 +2165,7 @@ export class Sim {
       if (z.mode === 'attack') z.mode = 'walk';
       return;
     }
+    if (this.snareHold(e, h)) return; // caught in a bought trap: hitting it
     if (this.time > z.think) { z.think = this.time + 0.4 + this.rand() * 0.3; z.target = this.pickTarget(e); }
     if (z.lane === undefined) z.lane = (this.rand() - 0.5) * 2 * (GATE_HALF - 0.6); // where along the gate it pushes
     const tg = z.target, q = b.position;
@@ -2509,6 +2576,9 @@ export class Sim {
       if (p.gun) p.armed = !p.armed;
       else this.emit('toast', { text: 'No gun. The mummy in the office sells them', pos: [b.position.x, 2.2, b.position.z] });
     }
+    const dw = (inp.ws || 0) - (last.ws || 0); // the wheel: shovel, pistol, tommy gun
+    if (dw) { last.ws = inp.ws || 0; if (!p.choose && !p.naming && !p.shop && p.charm < 0 && p.candle == null && !p.craft && !p.fax) this.cycleWeapon(p, Math.sign(dw)); }
+    if ((inp.tp || 0) !== (last.tp || 0)) { last.tp = inp.tp; this.setSnare(p); } // T: set a bear trap
     const gunOut = p.gun && p.armed && !p.grab;
     if (gunOut && p.gun === 2 && inp.lmb && !p.digging) this.shoot(p); // the tommy gun keeps firing while the button is held
     if (inp.wk !== last.wk) { last.wk = inp.wk; if (gunOut) this.shoot(p); else if (!p.grab && !p.choose && !p.naming && p.candle == null && p.charm < 0 && !this.digZone(p)) this.whack(p); }
@@ -2806,6 +2876,7 @@ export class Sim {
         Math.max(0, Math.ceil(w.state === 'ringing' ? WINDOW_WAIT - (this.time - w.t) : w.state === 'open' ? WINDOW_OPEN - (this.time - w.t) : 0))]])), nails: this.nails, boards: this.boards,
       fence: this.fence.map((f) => Math.round(f.hp)),              // per section, 0 = down
       traps: this.traps.map((t) => t.dur * 2 + (t.armed ? 1 : 0)), // snaps left * 2 + armed
+      snares: this.snares.map((s) => [Math.round(s.x * 100) / 100, Math.round(s.z * 100) / 100, s.hp, s.held ? 1 : 0]), // bought traps: x, z, hp, holding one
       // per plot: depth, fill, buried, seed, name, unrest, candles lit (color index, -1 none), how many, marked (1),
       // the grave's mood (0 safe or empty, 1 a mistake in it: it will stir at sunset, 2 stirring), a bar 0..1 (-1 none:
       // digging, filling or a tenant digging out)
@@ -2825,7 +2896,7 @@ export class Sim {
       players: this.ents.filter((e) => e.kind === 'digger').map((e) => ({
         id: e.id, name: e.name, color: e.color, hint: e.hint, rag: !!e.rag, dig: e.digging && (e.tool === 'dig' || e.tool === 'fill'),
         tok: e.token ? 1 : 0, // a coin from the sack in hand
-        gun: e.gun || 0, arm: e.gun && e.armed ? 1 : 0, ammo: e.ammo || 0, shop: e.shop ? 1 : 0, // the gun owned (1 pistol, 2 tommy gun), out, bullets; the shop's list is open
+        gun: e.gun || 0, arm: e.gun && e.armed ? 1 : 0, ammo: e.ammo || 0, shop: e.shop ? 1 : 0, own: this.ownedGuns(e), traps: e.traps || 0, // the gun owned (1 pistol, 2 tommy gun), out, bullets; the shop's list is open
         choose: e.choose ? 1 : 0, card: e.card || null, // choose: the outfit choice is open
         nm: e.naming ? e.naming.names : null, // the registry desk's choice of names is open
         memo: e.card ? null : e.memo || null, // the last note this digger saw (shown on demand with the note key)

@@ -87,7 +87,7 @@ export function createViewmodel(camera) {
     // show: draw it at all; speed: how fast you are moving (m/s); dig, swing: what the simulation says you are doing
     update(dt, { show, speed, dig, swing, hammer: hm, gun = 0, coin = false }) {
       root.visible = show;
-      const armed = gun > 0 && !hm, held = coin && !hm && !armed;
+      const armed = gun > 0 && !hm && !dig, held = coin && !hm && !armed && !dig; // digging puts the gun away: the shovel comes out for it
       hammerGrip.visible = !!hm; tool.visible = !hm && !armed && !held; gunGrip.visible = armed;
       coinVm.visible = held;
       if (held) { coinVm.position.set(0.16, -0.16 + Math.sin(time * 1.6) * 0.004, -0.4); coinVm.rotation.set(Math.PI / 2 - 0.25, 0, time * 0.6); } // it glints as it turns

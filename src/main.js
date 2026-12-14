@@ -65,7 +65,7 @@ function setFirstPerson(on) {
 setFirstPerson(new URLSearchParams(location.search).get('view') !== 'third');
 // g/th/fl/pk count presses (one-shot actions survive a dropped packet); pv is the outfit picked with the last pk
 // lmb: the left button is held (at a plot to dig or fill it digs, like F; see digZone in the sim)
-const input = { mx: 0, mz: 0, yaw: look.yaw, run: false, jump: false, dig: false, lmb: false, g: 0, th: 0, fl: 0, pk: 0, pv: 0, cw: 0, cc: 0, cn: 1, us: 0, wk: 0, tc: 0, gn: 0 };
+const input = { mx: 0, mz: 0, yaw: look.yaw, run: false, jump: false, dig: false, lmb: false, g: 0, th: 0, fl: 0, pk: 0, pv: 0, cw: 0, cc: 0, cn: 1, us: 0, wk: 0, tc: 0, gn: 0, ws: 0, tp: 0 };
 let lmbHeld = false;
 let choosing = false; // the host says my outfit choice is open (dressing table)
 const pickOutfit = (i) => { input.pv = i; input.pk++; };
@@ -94,6 +94,7 @@ addEventListener('wheel', (e) => {
     if (candleStep === 0) setCandles(wrap(myCandles[0] + d, CANDLES.length), myCandles[1]);
     else setCandles(myCandles[0], 1 + wrap(myCandles[1] - 1 - d, MAX_CANDLES));
   }
+  else input.ws += Math.sign(e.deltaY); // no choice open: the wheel switches shovel / pistol / tommy gun (the host checks)
 }, { passive: true });
 let playing = false;
 const SENS = 0.0024;
@@ -115,6 +116,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') input.g++;
   if (e.code === 'KeyQ') input.th++;
   if (e.code === 'KeyR') input.fl++;
+  if (e.code === 'KeyT') input.tp++; // set a bear trap from the mummy's shop at your feet
   if (e.code === 'KeyG') input.gn++; // the gun out or away (bought from the mummy in the office)
   if (e.code === 'KeyU') input.us++; // unstick: wriggle out of whatever you got wedged in
   const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
@@ -417,7 +419,7 @@ function applyState(st) {
   { const me = st.players.find((p) => p.id === myId); if (me && me.qte && !qte) startQte(me.qte === 2 ? me.faxNote : null); else if (me && !me.qte && qte && !qte.sent) stopQte(); }
   { const me = st.players.find((p) => p.id === myId), inf = !!(me && me.inf); document.body.classList.toggle('infected', inf); } // only my own bite shows (the task list says it too)
   document.body.classList.toggle('choosing', choosing || myCharm >= 0 || !!myCandles || !!qte); // a choice is open: the hint line steps aside
-  { const me = st.players.find((p) => p.id === myId); document.body.classList.toggle('has-gun', !!(me && me.gun)); } // the touch GUN button
+  { const me = st.players.find((p) => p.id === myId); document.body.classList.toggle('has-gun', !!(me && me.gun)); document.body.classList.toggle('has-trap', !!(me && me.traps)); } // the touch GUN button
   if (st.phase) {
     const [night, left, day, light, zombies, warn, arc = 0.5] = st.phase;
     setSkyArc(arc, !!night); // the sun and the moon cross the sky through their half
@@ -901,7 +903,7 @@ $('lost').onclick = () => location.reload();
 // laptop with a touch screen the controls follow what is used: a mouse click hides them and grabs the pointer (the
 // invisible touch layer would otherwise eat every click, and the mouse never locks), a touch brings them back.
 if (canTouch()) {
-  initTouch($('touch'), look, { grab: () => input.g++, throw: () => input.th++, flop: () => input.fl++, gun: () => input.gn++ });
+  initTouch($('touch'), look, { grab: () => input.g++, throw: () => input.th++, flop: () => input.fl++, gun: () => input.gn++, trap: () => input.tp++ });
   setTouchMode(isTouchDevice());
   if (isTouchDevice()) view.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   addEventListener('pointerdown', (e) => {

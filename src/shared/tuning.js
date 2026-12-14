@@ -75,6 +75,9 @@ export const TUNING = {
   gunRange: 26,           // meters a bullet carries
   gunCone: 0.12,          // radians either side of where you look that still hit (aim assist)
   gunCooldown: [0, 0.32, 0.11], // seconds between shots: pistol, tommy gun (held down: it keeps firing)
+  snareHp: 10, // a bear trap from the mummy's shop: a zombie caught in it stands and hits it until it breaks
+  snareHitEvery: 1.2, // seconds between its blows on the trap (a normal takes 1 HP, a special 2)
+  maxSnares: 24, // traps set in the yard at once
 
   // --- plots ---
   plotsStart: 10,         // marked at the start (2 rows of 5); more rows are marked when the morning needs them

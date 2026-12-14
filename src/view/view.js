@@ -335,11 +335,11 @@ export class View {
         const p = pl.get(e.id);
         const sh = e.groups[CP.armR].userData.shovel;
         const own = e.id === this.myId && this.fpNow, hm = e.groups[CP.armR].userData.hammer;
-        if (sh && p) sh.visible = !p.busy && !p.hm && !p.arm && !p.tok && !own; // always in hand, except when both mittens are full (your own is the one at the camera)
+        if (sh && p) sh.visible = !p.busy && !p.hm && ((!p.arm && !p.tok) || p.dig) && !own; // always in hand, except when both mittens are full (your own is the one at the camera)
         const coin = e.groups[CP.armR].userData.coin;
-        if (coin && p) coin.visible = !!p.tok && !p.busy && !p.hm && !own; // a coin from the sack, in place of the shovel
+        if (coin && p) coin.visible = !!p.tok && !p.busy && !p.hm && !p.dig && !own; // a coin from the sack, in place of the shovel
         const guns = e.groups[CP.armR].userData.guns;
-        if (guns && p) guns.forEach((g, i) => { g.visible = !!p.arm && p.gun === i + 1 && !p.busy && !p.hm && !own; }); // a gun out takes the shovel's place
+        if (guns && p) guns.forEach((g, i) => { g.visible = !!p.arm && p.gun === i + 1 && !p.busy && !p.hm && !p.dig && !own; }); // digging: the shovel instead // a gun out takes the shovel's place
         if (hm && p) hm.visible = !!p.hm && !own; // the hammer while nailing or repairing
         if (p) e.crew.setMood(MOOD_FORCED ?? p.mood ?? 0); // the face they pull
         const ch = e.groups[CP.armR].userData.charm;
@@ -412,7 +412,7 @@ export class View {
     this.graves.update(this.time);
     { // the rain follows the camera; its hiss is duller under the roof
       const wet = !!(this.state && this.state.rain), cp = this.camera.position;
-      this.rain.update(dt, this.time, cp, wet, DAY.value);
+      this.rain.update(dt, this.time, cp, wet, DAY.value, this.camera);
       const key = `${wet}|${insideMorgue(cp.x, cp.z)}`;
       if (key !== this.rainKey) { this.rainKey = key; setRain(wet, insideMorgue(cp.x, cp.z)); }
     }

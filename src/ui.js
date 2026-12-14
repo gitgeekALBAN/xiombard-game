@@ -21,7 +21,7 @@ function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); }
 // The controls, one per line (keyboard and mouse; the touch buttons say what they do themselves).
 const CONTROLS = [
   ['W A S D', 'move'], ['Shift', 'run'], ['Space', 'jump'], ['Mouse', 'look around'],
-  ['E', 'pick up, put down, use a station'], ['Click', 'swing the shovel (hold at a plot: dig) · shoot'], ['G', 'gun out / away'], ['F (hold)', 'work: dig, lid, nails, fill, repair'],
+  ['E', 'pick up, put down, use a station'], ['Click', 'swing the shovel (hold at a plot: dig) · shoot'], ['G / wheel', 'gun out / away · switch shovel, pistol, tommy gun'], ['T', 'set a bear trap (from the mummy)'], ['F (hold)', 'work: dig, lid, nails, fill, repair'],
   ['Q', 'throw / cancel'], ['N', 'read the delivery note'], ['1-5', 'pick in a choice'], ['R', 'go limp'],
   ['V', 'first / third person'], ['U', 'stuck? wriggle free'], ['Esc', 'menu and settings'],
 ];
@@ -124,7 +124,7 @@ export function createUI(ctx) {
     const [today, quota] = st.quota || [0, 0];
     const day = st.phase ? st.phase[2] : 1, night = st.phase && st.phase[0];
     const me = st.players.find((p) => p.id === myId);
-    const key = JSON.stringify([today, quota, day, night, st.buried, st.score, st.nails, st.boards, st.cash, st.coins, me && me.gun, me && me.ammo, st.upg, st.coffins, st.gates, me && me.inf, st.players.map((p) => [p.id, p.name, p.color])]);
+    const key = JSON.stringify([today, quota, day, night, st.buried, st.score, st.nails, st.boards, st.cash, st.coins, me && me.gun, me && me.ammo, me && me.traps, st.upg, st.coffins, st.gates, me && me.inf, st.players.map((p) => [p.id, p.name, p.color])]);
     if (key === lastTasks) return;
     lastTasks = key;
     const pct = quota ? Math.min(1, today / quota) : 0;
@@ -137,7 +137,7 @@ export function createUI(ctx) {
       + '<div class="gq-head">Supplies</div>'
       + `<div class="task res"><span>Nails <b>${st.nails ?? 0}</b></span><span>Boards <b>${st.boards ?? 0}</b></span><span>Cash <b>$${st.cash ?? 0}</b></span><span>Coins <b>${st.coins ?? 0}</b></span></div>`
       + (st.upg && (st.upg[0] || st.upg[1]) ? `<div class="task res">${st.upg[0] ? `<span>Swift boots <b>${st.upg[0]}</b></span>` : ''}${st.upg[1] ? '<span>Iron shovels</span>' : ''}</div>` : '')
-      + `<div class="task res"><span>Coffins in stock <b>${st.coffins ?? 0}</b></span>${me && me.gun ? `<span>${me.gun === 2 ? 'Tommy' : 'Pistol'} <b>${me.ammo}</b></span>` : ''}</div>`
+      + `<div class="task res"><span>Coffins in stock <b>${st.coffins ?? 0}</b></span>${me && me.gun ? `<span>${me.gun === 2 ? 'Tommy' : 'Pistol'} <b>${me.ammo}</b></span>` : ''}${me && me.traps ? `<span>Traps <b>${me.traps}</b></span>` : ''}</div>`
       + `<div class="gq-head">Crew</div><ul class="crew">${st.players.map((p) => `<li style="--c:${p.color}">${esc(p.name)}${p.id === myId ? ' <em>you</em>' : ''}</li>`).join('')}</ul>`
       + `<div class="health ${me && me.inf ? 'sick' : ''}">${me && me.inf ? '☣ infected' : '♥ healthy'}</div>`;
   };

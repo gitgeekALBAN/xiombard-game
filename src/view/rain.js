@@ -23,14 +23,14 @@ export function createRain(scene) {
   const M = MORGUE;
   const mat = new THREE.ShaderMaterial({
     uniforms: {
-      uT: { value: 0 }, uAmt: { value: 0 }, uCam: { value: new THREE.Vector3() }, uCol: { value: new THREE.Color('#b9c4dc') },
+      uT: { value: 0 }, uAmt: { value: 0 }, uPx: { value: 0.0015 }, uCam: { value: new THREE.Vector3() }, uCol: { value: new THREE.Color('#b9c4dc') },
       uHall: { value: new THREE.Vector4(M.x0 - 0.3, M.x1 + 0.3, M.z0 - 0.3, M.z1 + 0.3) },
       ...THREE.UniformsLib.fog,
     },
     vertexShader: /* glsl */ `
-      uniform float uT, uAmt; uniform vec3 uCam; uniform vec4 uHall;
+      uniform float uT, uAmt, uPx; uniform vec3 uCam; uniform vec4 uHall;
       attribute vec3 aSeed;
-      varying float vA, vY;
+      varying float vA, vY, vF;
       #include <fog_pars_vertex>
       void main() {
         vec3 box = vec3(${BOX.map((v) => v.toFixed(1)).join(', ')});
@@ -40,8 +40,12 @@ export function createRain(scene) {
         vec3 p = uCam + (fract(aSeed + (drift - uCam) / box + 0.5) - 0.5) * box;
         vec3 dir = normalize(vel);
         vec3 side = normalize(cross(dir, normalize(p - cameraPosition)));
-        float len = 0.7 + 0.4 * aSeed.x;
-        vec3 w = p + dir * len * position.y + side * max(0.014, 0.0028 * distance(p, cameraPosition)) * position.x; // never thinner than a pixel or so
+        float len = 0.45 + 0.35 * aSeed.x, dist = distance(p, cameraPosition);
+        // a hairline: about one and a half pixels wide at any distance (uPx: the size of a pixel one meter away)
+        vec3 w = p + dir * len * position.y + side * 0.75 * uPx * dist * position.x;
+        // fade out right at the eye (no slabs across the screen) and toward the box's edges (no drops popping in)
+        vec3 q = abs(p - uCam) / (box * 0.5);
+        vF = smoothstep(0.6, 2.0, dist) * (1.0 - smoothstep(0.7, 1.0, max(q.x, max(q.y, q.z))));
         bool hidden = w.y < 0.0 || (w.x > uHall.x && w.x < uHall.y && w.z > uHall.z && w.z < uHall.w && w.y < ${(M.h + 1.4).toFixed(1)});
         hidden = hidden || fract(aSeed.x * 7.31 + aSeed.z * 3.17) > uAmt; // a light shower shows only part of the drops
         vA = hidden ? 0.0 : 1.0; vY = position.y;
@@ -51,11 +55,11 @@ export function createRain(scene) {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uCol;
-      varying float vA, vY;
+      varying float vA, vY, vF;
       #include <fog_pars_fragment>
       void main() {
         if (vA < 0.5) discard;
-        gl_FragColor = vec4(uCol, 0.6 * (1.0 - vY * 0.5));
+        gl_FragColor = vec4(uCol, 0.42 * vF * sin(3.14159 * clamp(vY, 0.0, 1.0))); // thin at both ends
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
@@ -71,13 +75,14 @@ export function createRain(scene) {
   return {
     mesh,
     // on: it rains; dark: 0 night .. 1 day (the streaks catch less light at night)
-    update(dt, time, camPos, on, dayK = 1) {
+    update(dt, time, camPos, on, dayK = 1, camera = null) {
       amt += ((on ? 1 : 0) - amt) * Math.min(1, dt * 0.5);
       mesh.visible = amt > 0.01;
       if (!mesh.visible) return;
       mat.uniforms.uAmt.value = amt;
       mat.uniforms.uT.value = time % 1000;
       mat.uniforms.uCam.value.copy(camPos);
+      if (camera) mat.uniforms.uPx.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(200, innerHeight * Math.min(devicePixelRatio || 1, 2)) * 1.6;
       mat.uniforms.uCol.value.setRGB(0.32 + 0.4 * dayK, 0.36 + 0.42 * dayK, 0.48 + 0.4 * dayK);
     },
     get amount() { return amt; },

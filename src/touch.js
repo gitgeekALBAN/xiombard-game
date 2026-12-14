@@ -108,6 +108,7 @@ export function initTouch(root, look, actions) {
   button('#t-throw', actions.throw);
   button('#t-flop', actions.flop);
   button('#t-gun', () => actions.gun?.());
+  button('#t-trap', () => actions.trap?.());
   button('#t-jump', () => { touch.jump = true; }, () => { touch.jump = false; });
   button('#t-dig', () => { touch.dig = true; }, () => { touch.dig = false; });
   const full = root.querySelector('#t-full');
