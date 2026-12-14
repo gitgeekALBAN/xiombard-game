@@ -73,11 +73,17 @@ export const MORGUE = {
   rack: { x: -12.86, z0: 9.85, dz: 0.58, y: 1.5 }, // the outfits on show by the dressing table (west wall)
   crate: { x: 12.3, z: 8.2, hx: 0.45, hy: 0.35, hz: 0.35 }, // nails and boards, in the office
   fax: { x: 8.75, z: 11.62, y: 0.8 }, // the old fax on the clerk's desk: the delivery notes come in on it
-  office: [ // clerk's desk and filing cabinets in the east end: furniture you bump into
+  // the slot machine in the south-east corner (a coin a spin) and the mummy's shop counter in the north-east corner:
+  // E in front of either (the spot a digger stands on)
+  slot: { x: 12.6, z: 6.62, use: [11.95, 6.7] },
+  shop: { x: 12.4, z: 11.75, use: [10.85, 11.75] },
+  office: [ // clerk's desk, the stocked shelves, the slot machine and the shop counter in the east end: furniture you bump into
     { c: [8.6, 0.4, 11.5], h: [0.85, 0.4, 0.4], kind: 'desk' },
-    { c: [12.5, 0.75, 9.6], h: [0.3, 0.75, 0.45], kind: 'cabinet' },
-    { c: [12.5, 0.75, 10.6], h: [0.3, 0.75, 0.45], kind: 'cabinet' },
+    { c: [12.6, 0.85, 9.6], h: [0.26, 0.85, 0.45], kind: 'shelf' },
+    { c: [12.6, 0.85, 10.6], h: [0.26, 0.85, 0.45], kind: 'shelf' },
     { c: [6.4, 0.25, 6.5], h: [0.9, 0.25, 0.25], kind: 'bench' },
+    { c: [12.6, 0.8, 6.62], h: [0.3, 0.8, 0.34], kind: 'slot' },
+    { c: [11.5, 0.5, 11.75], h: [0.26, 0.5, 0.58], kind: 'counter' },
   ],
   lamps: [[-3.6, 9.4], [1.2, 9.4], [5.9, 9.4], [10.2, 9.4], [-8.4, 9.4]], // over the stations; the last one over the bier
   // lit windows: x, z on the wall's center line and the wall's outward normal (the view draws them, the lighting
@@ -120,6 +126,24 @@ export const ODDITIES = [
   { id: 'powder', label: 'Bag of suspicious white powder', window: 'police', cash: 50, h: [0.26, 0.14, 0.18], mass: 12 },
   { id: 'crocDead', label: 'Dead crocodile', window: 'lost', cash: 40, h: [0.8, 0.14, 0.2], mass: 45 },
   { id: 'crocLive', label: 'Live crocodile', window: 'police', cash: 0, h: [0.8, 0.14, 0.2], mass: 45, live: true },
+];
+// The mummy's shop (cash): a gun, and bullets for it. The tommy gun takes the place of the pistol.
+export const SHOP = [
+  { id: 'pistol', label: 'Pistol', price: 15, ammo: 12, gun: 1 },
+  { id: 'tommy', label: 'Tommy gun', price: 40, ammo: 60, gun: 2 },
+  { id: 'ammo', label: 'Box of bullets', price: 5, ammo: 24, gun: 0 },
+];
+// The slot machine's reels: three of a kind wins that prize (the sim draws it, the view paints the symbols).
+export const SLOT = [
+  { id: 'skull', label: 'Nothing' },
+  { id: 'coin', label: '$10' },
+  { id: 'bag', label: 'Jackpot! $30' },
+  { id: 'croc', label: 'A crocodile' },
+  { id: 'boot', label: 'Swift boots: you all run faster' },
+  { id: 'shovel', label: 'Iron shovels: two hits on a special' },
+  { id: 'gate', label: 'Iron hinges: both gates +30' },
+  { id: 'crate', label: 'A crate: +3 boards, +6 nails' },
+  { id: 'bullet', label: 'Bullets for everyone with a gun: +20' },
 ];
 export const ODD_CHANCE = 0.3; // per slot in a delivery, after the first body
 export const WINDOW_LABEL = { lost: 'Lost & Found', police: 'Police!' };

@@ -186,6 +186,8 @@
       #t-dig { width: 68px; height: 68px; right: calc(120px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); background: rgba(143,208,196,.8); }
       #t-jump { width: 62px; height: 62px; right: calc(18px + env(safe-area-inset-right)); bottom: calc(124px + env(safe-area-inset-bottom)); }
       #t-throw { width: 62px; height: 62px; right: calc(96px + env(safe-area-inset-right)); bottom: calc(100px + env(safe-area-inset-bottom)); }
+      #t-gun { width: 52px; height: 52px; right: calc(84px + env(safe-area-inset-right)); bottom: calc(184px + env(safe-area-inset-bottom)); font-size: 11px; display: none; }
+      body.has-gun #t-gun { display: grid; }
       #t-flop { width: 52px; height: 52px; right: calc(18px + env(safe-area-inset-right)); bottom: calc(200px + env(safe-area-inset-bottom)); font-size: 11px; }
       body.touch #help { display: none; }
       body.touch #hint { bottom: auto; top: 58px; font-size: 15px; }
@@ -429,6 +431,7 @@
       <div id="look-zone"></div>
       <div id="stick-zone"><div id="stick-base"><div id="stick-knob"></div></div></div>
       <div class="tbtn" id="t-flop">LIMP</div>
+      <div class="tbtn" id="t-gun">GUN</div>
       <div class="tbtn" id="t-jump">JUMP</div>
       <div class="tbtn" id="t-throw">THROW</div>
       <div class="tbtn" id="t-dig">WORK</div>

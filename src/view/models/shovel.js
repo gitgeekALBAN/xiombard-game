@@ -165,3 +165,31 @@ export function buildHammer() {
 }
 
 // ---------- corpses: a seeded wardrobe of floppy rag dolls ----------
+
+// The mummy's guns, held like the shovel: the origin is the grip in the mitten, the barrel points along +y and the top
+// of the gun looks along +z (the grip hangs along -z). gun 1: a stubby cartoon pistol; 2: a tommy gun with a wooden
+// stock, a finned barrel and a round drum. The muzzle's local position is in userData.muzzle.
+export function buildGun(kind) {
+  const s = new THREE.Group(), kit = [];
+  const IRON = '#3e3a4a', IRON2 = '#6a6678', WOOD = '#8a4f2e', BRASS = '#c9a24a';
+  if (kind === 1) {
+    put(kit, new THREE.BoxGeometry(0.036, 0.06, 0.11), { c: WOOD, mot: 0.6, pos: [0, -0.01, -0.03], rot: [-0.25, 0, 0] }); // the grip
+    put(kit, new THREE.BoxGeometry(0.044, 0.22, 0.05), { c: IRON, mot: 0.3, pos: [0, 0.07, 0.035] }); // the slide
+    put(kit, new THREE.CylinderGeometry(0.016, 0.016, 0.06, 8), { c: IRON2, mot: 0.2, pos: [0, 0.2, 0.035] }); // the muzzle
+    put(kit, new THREE.TorusGeometry(0.026, 0.006, 4, 8, Math.PI), { c: IRON, pos: [0, 0.04, -0.005], rot: [0, Math.PI / 2, Math.PI] }); // trigger guard
+    put(kit, new THREE.BoxGeometry(0.012, 0.012, 0.02), { c: BRASS, pos: [0, 0.165, 0.066] }); // the sight
+    s.userData.muzzle = [0, 0.24, 0.035];
+  } else {
+    put(kit, new THREE.BoxGeometry(0.04, 0.24, 0.07), { c: WOOD, mot: 0.6, pos: [0, -0.2, -0.0], rot: [0.12, 0, 0] }); // the stock
+    put(kit, new THREE.BoxGeometry(0.05, 0.22, 0.06), { c: IRON, mot: 0.3, pos: [0, 0.03, 0.03] }); // the receiver
+    put(kit, new THREE.CylinderGeometry(0.024, 0.024, 0.26, 8), { c: IRON2, mot: 0.3, pos: [0, 0.26, 0.035], c2: IRON, s: ['py', 40], duty: 0.5 }); // the finned barrel
+    put(kit, new THREE.CylinderGeometry(0.012, 0.012, 0.06, 6), { c: IRON, pos: [0, 0.41, 0.035] }); // the muzzle
+    put(kit, new THREE.BoxGeometry(0.034, 0.045, 0.1), { c: WOOD, mot: 0.6, pos: [0, -0.02, -0.04], rot: [-0.2, 0, 0] }); // the rear grip
+    put(kit, new THREE.BoxGeometry(0.034, 0.04, 0.09), { c: WOOD, mot: 0.6, pos: [0, 0.2, -0.03] }); // the front grip
+    put(kit, new THREE.CylinderGeometry(0.075, 0.075, 0.045, 12), { c: IRON, mot: 0.3, pos: [0, 0.08, -0.055], rot: [0, 0, Math.PI / 2] }); // the drum
+    put(kit, new THREE.CylinderGeometry(0.03, 0.03, 0.05, 8), { c: BRASS, pos: [0, 0.08, -0.055], rot: [0, 0, Math.PI / 2] }); // its brass hub
+    s.userData.muzzle = [0, 0.45, 0.035];
+  }
+  finish(kit, s, 0.008);
+  return s;
+}

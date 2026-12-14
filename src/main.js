@@ -4,7 +4,7 @@ import { hostRoom, joinRoom, routeOf, joinLobby } from './net.js';
 import { unlockAudio, setVolume, sfx, startMusic, setMusicVolume, setMusicMood } from './audio.js';
 import { createUI } from './ui.js';
 import { touch, initTouch, isTouchDevice, canTouch, setTouchMode, goLandscape } from './touch.js';
-import { OUTFITS, RITES, CANDLES, MAX_CANDLES, blotSpan } from './shared/layout.js';
+import { OUTFITS, RITES, CANDLES, MAX_CANDLES, blotSpan, SHOP } from './shared/layout.js';
 import { smear } from './view/models/note.js';
 import { drawCharm } from './view/models/charms.js';
 import { createBots } from './sim/bots.js';
@@ -65,7 +65,7 @@ function setFirstPerson(on) {
 setFirstPerson(new URLSearchParams(location.search).get('view') !== 'third');
 // g/th/fl/pk count presses (one-shot actions survive a dropped packet); pv is the outfit picked with the last pk
 // lmb: the left button is held (at a plot to dig or fill it digs, like F; see digZone in the sim)
-const input = { mx: 0, mz: 0, yaw: look.yaw, run: false, jump: false, dig: false, lmb: false, g: 0, th: 0, fl: 0, pk: 0, pv: 0, cw: 0, cc: 0, cn: 1, us: 0, wk: 0, tc: 0 };
+const input = { mx: 0, mz: 0, yaw: look.yaw, run: false, jump: false, dig: false, lmb: false, g: 0, th: 0, fl: 0, pk: 0, pv: 0, cw: 0, cc: 0, cn: 1, us: 0, wk: 0, tc: 0, gn: 0 };
 let lmbHeld = false;
 let choosing = false; // the host says my outfit choice is open (dressing table)
 const pickOutfit = (i) => { input.pv = i; input.pk++; };
@@ -115,6 +115,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') input.g++;
   if (e.code === 'KeyQ') input.th++;
   if (e.code === 'KeyR') input.fl++;
+  if (e.code === 'KeyG') input.gn++; // the gun out or away (bought from the mummy in the office)
   if (e.code === 'KeyU') input.us++; // unstick: wriggle out of whatever you got wedged in
   const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
   if (digit && choosing && +digit[1] <= choiceN) pickOutfit(+digit[1] - 1); // an outfit or a name: the host knows which choice is open
@@ -338,8 +339,8 @@ let choiceKey = '', choiceN = 0, choiceSel = 0;
 function showChoice() { $('wardrobe').querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === choiceSel)); }
 function moveChoice(d) { choiceSel = (choiceSel + d + choiceN) % choiceN; showChoice(); }
 function renderWardrobe(me) {
-  const names = me && me.nm, open = !!(me && (me.choose || names));
-  const key = names ? 'n:' + names.join('|') : open ? 'outfits' : '';
+  const names = me && me.nm, shop = !!(me && me.shop), open = !!(me && (me.choose || names || shop));
+  const key = names ? 'n:' + names.join('|') : shop ? 'shop' : open ? 'outfits' : '';
   const el = $('wardrobe');
   choosing = open;
   if (key === choiceKey) return;
@@ -347,10 +348,10 @@ function renderWardrobe(me) {
   el.classList.toggle('show', open);
   el.innerHTML = '';
   if (!open) return;
-  const items = names || OUTFITS.map((o) => o.label);
+  const items = names || (shop ? SHOP.map((o) => `${o.label} · $${o.price}${o.gun ? ` · ${o.ammo} bullets` : ''}`) : OUTFITS.map((o) => o.label));
   choiceN = items.length;
-  el.innerHTML = `<h3>${names ? 'WRITE ON THE TOE TAG' : 'DRESS THEM IN'}</h3>` + items.map((t, i) => `<button data-i="${i}"><kbd>${i + 1}</kbd>${escapeHtml(t)}</button>`).join('')
-    + `<small>${names ? 'check the name on the note<br>' : ''}${touch.active ? 'tap one · THROW to cancel' : 'wheel to choose · E or click to take · 1-' + items.length + ' · Q to cancel'}</small>`;
+  el.innerHTML = `<h3>${names ? 'WRITE ON THE TOE TAG' : shop ? 'THE MUMMY SELLS' : 'DRESS THEM IN'}</h3>` + items.map((t, i) => `<button data-i="${i}"><kbd>${i + 1}</kbd>${escapeHtml(t)}</button>`).join('')
+    + `<small>${names ? 'check the name on the note<br>' : shop ? 'cash only · G takes the gun out or puts it away<br>' : ''}${touch.active ? 'tap one · THROW to cancel' : 'wheel to choose · E or click to take · 1-' + items.length + ' · Q to cancel'}</small>`;
   choiceSel = 0;
   showChoice();
   el.querySelectorAll('button').forEach((b, i) => b.addEventListener('pointerenter', () => { choiceSel = i; showChoice(); }));
@@ -416,6 +417,7 @@ function applyState(st) {
   { const me = st.players.find((p) => p.id === myId); if (me && me.qte && !qte) startQte(me.qte === 2 ? me.faxNote : null); else if (me && !me.qte && qte && !qte.sent) stopQte(); }
   { const me = st.players.find((p) => p.id === myId), inf = !!(me && me.inf); document.body.classList.toggle('infected', inf); } // only my own bite shows (the task list says it too)
   document.body.classList.toggle('choosing', choosing || myCharm >= 0 || !!myCandles || !!qte); // a choice is open: the hint line steps aside
+  { const me = st.players.find((p) => p.id === myId); document.body.classList.toggle('has-gun', !!(me && me.gun)); } // the touch GUN button
   if (st.phase) {
     const [night, left, day, light, zombies, warn, arc = 0.5] = st.phase;
     setSkyArc(arc, !!night); // the sun and the moon cross the sky through their half
@@ -584,24 +586,26 @@ function measure(now, dt) {
 const LANE_KEYS = [['KeyW', 'ArrowUp'], ['KeyA', 'ArrowLeft'], ['KeyS', 'ArrowDown'], ['KeyD', 'ArrowRight']];
 const LANE_DIR = [[0, -1], [-1, 0], [0, 1], [1, 0]], LANE_TXT = 'WASD';
 const QTE_TRAVEL = 1.5, QTE_WINDOW = 0.24, QTE_GOOD = 0.1; // seconds: a nail's flight, the window to hit it, a perfect hit
+const FAX_TRAVEL = 1.7, FAX_WINDOW = 0.3, FAX_GOOD = 0.12; // the fax's beeps fall slower and forgive more
 const QS = 400, QC = QS / 2, QR = 128; // the canvas, its middle, the ring the nails must be hit on
 let qte = null;
 window.__qte = () => qte; // scripted tests
 // fax: the note's lines when the fax is being tuned ([name, outfit, charm, candles]), null at the workbench
 function startQte(fax = null) {
   const t0 = performance.now() / 1000 + 1.2, notes = [], N = fax ? TUNING.faxNotes : TUNING.craftNotes, beat = fax ? TUNING.faxBeat : TUNING.craftBeat;
+  const K = fax ? 3 : 4, win = fax ? FAX_WINDOW : QTE_WINDOW;
   let last = -1;
-  for (let i = 0; i < N; i++) { let lane = Math.floor(Math.random() * 4); if (lane === last) lane = (lane + 1 + Math.floor(Math.random() * 3)) % 4; last = lane; notes.push({ lane, t: t0 + i * beat, state: 0, at: 0 }); }
-  qte = { fax, need: fax ? TUNING.faxHits : TUNING.craftHits, n: N, notes, hits: 0, boards: [], sent: false, done: 0, flash: [0, 0, 0, 0], wrong: [0, 0, 0, 0], end: notes[notes.length - 1].t + QTE_WINDOW + 0.2 };
+  for (let i = 0; i < N; i++) { let lane = Math.floor(Math.random() * K); if (lane === last) lane = (lane + 1 + Math.floor(Math.random() * (K - 1))) % K; last = lane; notes.push({ lane, t: t0 + i * beat, state: 0, at: 0 }); }
+  qte = { fax, travel: fax ? FAX_TRAVEL : QTE_TRAVEL, win, need: fax ? TUNING.faxHits : TUNING.craftHits, n: N, notes, hits: 0, boards: [], sent: false, done: 0, flash: [0, 0, 0, 0], wrong: [0, 0, 0, 0], end: notes[notes.length - 1].t + win + 0.2 };
   const el = $('qte');
-  el.innerHTML = (fax ? '<h3>THE FAX <small>press W A S D as each beep passes under the print head</small></h3>' : '<h3>BUILD A COFFIN <small>press W A S D as each nail crosses the ring</small></h3>')
+  el.innerHTML = (fax ? '<h3>THE FAX <small>press A S D (or the arrows) as each beep falls onto the print line</small></h3>' : '<h3>BUILD A COFFIN <small>press W A S D as each nail crosses the ring</small></h3>')
     + `<canvas width="${QS}" height="${QS}"></canvas>`
-    + `<div class="score"><b>0</b> ${fax ? 'lines' : 'boards'} · need ${qte.need} of ${N}</div><small>${touch.active ? (fax ? 'tap the row of the beep' : 'tap the side it comes from') + ' · THROW to stop' : 'X to stop'}</small>`;
+    + `<div class="score"><b>0</b> ${fax ? 'lines' : 'boards'} · need ${qte.need} of ${N}</div><small>${touch.active ? (fax ? 'tap the lane of the beep' : 'tap the side it comes from') + ' · THROW to stop' : 'X to stop'}</small>`;
   const cv = el.querySelector('canvas');
   cv.addEventListener('pointerdown', (ev) => { // a tap: the side of the canvas it lands on
     ev.preventDefault(); ev.stopPropagation();
     const r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width - 0.5, y = (ev.clientY - r.top) / r.height - 0.5;
-    if (qte && qte.fax) { qteHit(Math.max(0, Math.min(3, Math.floor(((y + 0.5) * QS - FX.top) / FX.row)))); return; } // the fax: tap the row
+    if (qte && qte.fax) { qteHit(Math.max(0, Math.min(2, Math.floor(((x + 0.5) * QS - FX.x0) / FX.lw)))); return; } // the fax: tap the lane
     qteHit(Math.abs(x) > Math.abs(y) ? (x < 0 ? 1 : 3) : (y < 0 ? 0 : 2));
   });
   el.classList.add('show');
@@ -609,8 +613,8 @@ function startQte(fax = null) {
 function stopQte() { qte = null; $('qte').classList.remove('show'); $('qte').innerHTML = ''; }
 function qteKey(code) {
   if (code === 'KeyX' || code === 'Backspace') { input.th++; stopQte(); return true; } // stop (the host closes the bench)
-  const lane = LANE_KEYS.findIndex((ks) => ks.includes(code));
-  if (lane < 0) return false;
+  const lane = (qte.fax ? FAX_KEYS : LANE_KEYS).findIndex((ks) => ks.includes(code));
+  if (lane < 0) return qte.fax && LANE_KEYS.some((ks) => ks.includes(code)); // W in the fax: swallowed, no step away
   qteHit(lane);
   return true;
 }
@@ -618,9 +622,9 @@ function qteHit(lane) {
   if (!qte || qte.sent) return;
   const now = performance.now() / 1000;
   let best = null;
-  for (const n of qte.notes) if (n.state === 0 && Math.abs(n.t - now) < QTE_WINDOW && (!best || Math.abs(n.t - now) < Math.abs(best.t - now))) best = n;
+  for (const n of qte.notes) if (n.state === 0 && Math.abs(n.t - now) < qte.win && (!best || Math.abs(n.t - now) < Math.abs(best.t - now))) best = n;
   if (best && best.lane === lane) {
-    best.state = Math.abs(best.t - now) < QTE_GOOD ? 1 : 3; best.at = now; qte.hits++;
+    best.state = Math.abs(best.t - now) < (qte.fax ? FAX_GOOD : QTE_GOOD) ? 1 : 3; best.at = now; qte.hits++;
     qte.boards.push({ ok: true, at: now });
     qte.flash[lane] = now;
     sfx(qte.fax ? 'faxBeep' : 'bonk');
@@ -631,19 +635,20 @@ function qteHit(lane) {
   }
   $('qte').querySelector('.score b').textContent = qte.hits;
 }
-// The fax: a sheet of curling paper comes out of the machine at the top, a strip of signal tape runs underneath.
-// Four rows on the tape (W A S D), beeps scroll in from the right toward the print head on the left; a key in time as
-// a beep passes under the head prints the next line of the note (the 6 notes are its 6 lines, top to bottom); a beep
-// missed smears part of that line, on the paper here and on the card that comes out (blotSpan: the same letters).
-const FX = { hx: 92, top: 262, row: 32 }; // the print head's x, the tape's top, a row's height
+// The fax: a sheet of curling paper comes out of the machine on the left; on the right a signal strip with three lanes
+// (A S D, or the arrows) where beeps fall from the top to the print line at the foot, as in a rhythm game. A key as a
+// beep crosses the line prints the next line of the note (the 6 beeps are its 6 lines, top to bottom); a beep missed
+// smears part of that line, on the paper here and on the card that comes out (blotSpan: the same letters).
+const FAX_KEYS = [['KeyA', 'ArrowLeft'], ['KeyS', 'ArrowDown'], ['KeyD', 'ArrowRight']], FAX_TXT = 'ASD';
+const FX = { x0: 250, lw: 46, top: 26, hit: 334 }; // the strip's left edge, a lane's width, where beeps appear, the print line
 function faxDraw(g, now) {
   const f = qte.fax || ['?', '?', '?', '?', 0], seed = f[4] || 0;
   g.fillStyle = '#21182a'; g.fillRect(0, 0, QS, QS);
   // the machine's mouth: a brass slot the paper comes out of
-  g.fillStyle = '#3b2a48'; g.fillRect(40, 0, QS - 80, 18); g.fillStyle = '#c9a24a'; g.fillRect(52, 12, QS - 104, 6);
+  g.fillStyle = '#3b2a48'; g.fillRect(6, 0, 236, 18); g.fillStyle = '#c9a24a'; g.fillRect(14, 12, 220, 6);
   // the paper: as long as the lines printed so far, curling at its free end
-  const done = qte.notes.filter((n) => n.state !== 0).length, x0 = 66, w = QS - 132, y0 = 16, lh = 34;
-  const h = 22 + Math.max(1, done) * lh + 8;
+  const done = qte.notes.filter((n) => n.state !== 0).length, x0 = 16, w = 216, y0 = 16, lh = 46;
+  const h = 26 + Math.max(1, done) * lh + 4;
   g.save();
   g.fillStyle = '#efe6cf'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + w, y0); g.lineTo(x0 + w, y0 + h - 10); g.quadraticCurveTo(x0 + w * 0.55, y0 + h + 12, x0, y0 + h - 2); g.closePath(); g.fill();
   g.strokeStyle = '#120d1a'; g.lineWidth = 2.5; g.stroke();
@@ -651,63 +656,62 @@ function faxDraw(g, now) {
   const lines = [['DELIVERY NOTE', ''], [f[0], ''], [f[1], 'Dress: '], [f[2], 'Bless: '], [f[3], 'Candles: '], ['handle with care', '']];
   qte.notes.forEach((n, k) => {
     if (n.state === 0) return;
-    const y = y0 + 26 + k * lh, ink = Math.min(1, (now - n.at) / 0.25), [txt, pre] = lines[k];
+    const y = y0 + 30 + k * lh, ink = Math.min(1, (now - n.at) / 0.25), [txt, pre] = lines[k];
     g.globalAlpha = ink; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#231d33';
-    g.font = k === 1 ? 'bold italic 20px Georgia, serif' : k === 0 ? 'bold 13px Georgia, serif' : k === 5 ? 'italic 12px Georgia, serif' : '15px Georgia, serif';
-    g.fillText(pre + txt, x0 + 14, y, w - 26);
+    g.font = k === 1 ? 'bold italic 18px Georgia, serif' : k === 0 ? 'bold 13px Georgia, serif' : k === 5 ? 'italic 12px Georgia, serif' : '15px Georgia, serif';
+    g.fillText(pre + txt, x0 + 10, y, w - 18);
     if (n.state === 2) { // lost signal: a smear over part of the line (the name, dress, charm or candles: as on the card)
       const [a, b] = k >= 1 && k <= 4 ? blotSpan(txt, seed, k - 1) : [0, txt.length];
-      const px = x0 + 14 + g.measureText(pre + txt.slice(0, a)).width, pw = Math.max(18, g.measureText(txt.slice(a, b)).width);
+      const px = x0 + 10 + Math.min(w - 40, g.measureText(pre + txt.slice(0, a)).width), pw = Math.min(w - 20, Math.max(18, g.measureText(txt.slice(a, b)).width));
       smear(g, px, y - 4, pw, 20, seed + k * 7);
     }
     g.globalAlpha = 1;
   });
   g.restore();
-  // the tape underneath: a dark strip, the four rows, a grid sliding left with the tape
-  const T = FX.top, R = FX.row, H4 = R * 4, sp = (QS + 20 - FX.hx) / QTE_TRAVEL, span = QTE_WINDOW * sp;
-  g.fillStyle = '#0f1a14'; g.fillRect(14, T - 8, QS - 28, H4 + 16);
-  g.strokeStyle = '#c9a24a'; g.lineWidth = 2; g.strokeRect(14, T - 8, QS - 28, H4 + 16);
+  // the signal strip: three dark lanes, a grid falling with the beeps
+  const X = FX.x0, L = FX.lw, W3 = L * 3, sp = (FX.hit - FX.top) / qte.travel, span = qte.win * sp;
+  g.fillStyle = '#0f1a14'; g.fillRect(X - 6, 6, W3 + 12, QS - 12);
+  g.strokeStyle = '#c9a24a'; g.lineWidth = 2; g.strokeRect(X - 6, 6, W3 + 12, QS - 12);
   g.strokeStyle = 'rgba(140,220,160,0.10)'; g.lineWidth = 1;
-  const off = (now * sp) % 24;
-  for (let x = FX.hx + 24 - off; x < QS - 14; x += 24) { g.beginPath(); g.moveTo(x, T - 6); g.lineTo(x, T + H4 + 6); g.stroke(); }
-  for (let r = 1; r < 4; r++) { g.beginPath(); g.moveTo(14, T + r * R); g.lineTo(QS - 14, T + r * R); g.stroke(); }
-  const live = [false, false, false, false], pulse = 0.5 + 0.5 * Math.sin(now * 18);
-  for (const n of qte.notes) if (n.state === 0 && Math.abs(n.t - now) < QTE_WINDOW) live[n.lane] = true;
-  // where a beep counts: a gold column across the tape at the print head, a row lit when a beep is in it
-  g.fillStyle = 'rgba(240,200,120,0.12)'; g.fillRect(FX.hx - span, T - 6, span * 2, H4 + 12);
-  for (let l = 0; l < 4; l++) if (live[l]) { g.fillStyle = `rgba(255,214,90,${0.3 + 0.2 * pulse})`; g.fillRect(FX.hx - span, T + l * R + 2, span * 2, R - 4); }
-  // the print head: a brass bar with a red lamp
-  g.fillStyle = '#c9a24a'; g.fillRect(FX.hx - 2, T - 12, 4, H4 + 24);
-  g.fillStyle = qte.notes.some((n) => n.state === 0 && Math.abs(n.t - now) < QTE_WINDOW) ? '#ff5a4a' : '#6a2a2a'; g.beginPath(); g.arc(FX.hx, T - 14, 5, 0, Math.PI * 2); g.fill();
-  // the keys at the left end of each row
-  for (let l = 0; l < 4; l++) {
-    const y = T + l * R + R / 2, fl = now - qte.flash[l] < 0.2, wr = now - qte.wrong[l] < 0.2, on = live[l] && !fl && !wr;
-    g.save(); if (on) { g.shadowColor = '#ffd65a'; g.shadowBlur = 12 + 8 * pulse; }
-    g.fillStyle = fl ? '#a9e07a' : wr ? '#e2584a' : on ? '#ffd65a' : 'rgba(18,13,26,0.9)'; g.strokeStyle = '#f0c060'; g.lineWidth = 2;
-    g.beginPath(); g.roundRect(26, y - 13, 30, 26, 5); g.fill(); g.stroke(); g.restore();
-    g.fillStyle = fl || wr || on ? '#120d1a' : '#f0c060'; g.font = 'bold 16px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(LANE_TXT[l], 41, y + 1);
-  }
-  // the beeps: a little burst of waveform in their row, sliding left to the head
-  g.save(); g.beginPath(); g.rect(60, T - 8, QS - 74, H4 + 16); g.clip();
+  const off = (now * sp) % 26;
+  for (let y = 8 + off; y < QS - 8; y += 26) { g.beginPath(); g.moveTo(X - 4, y); g.lineTo(X + W3 + 4, y); g.stroke(); }
+  for (let r = 1; r < 3; r++) { g.beginPath(); g.moveTo(X + r * L, 8); g.lineTo(X + r * L, QS - 8); g.stroke(); }
+  const live = [false, false, false], pulse = 0.5 + 0.5 * Math.sin(now * 18);
+  for (const n of qte.notes) if (n.state === 0 && Math.abs(n.t - now) < qte.win) live[n.lane] = true;
+  // where a beep counts: a gold band across the strip at the print line, a lane lit when a beep is in it
+  g.fillStyle = 'rgba(240,200,120,0.14)'; g.fillRect(X - 4, FX.hit - span, W3 + 8, span * 2);
+  for (let l = 0; l < 3; l++) if (live[l]) { g.fillStyle = `rgba(255,214,90,${0.3 + 0.2 * pulse})`; g.fillRect(X + l * L + 2, FX.hit - span, L - 4, span * 2); }
+  g.fillStyle = '#c9a24a'; g.fillRect(X - 8, FX.hit - 2, W3 + 16, 4); // the print line
+  // the beeps: a little burst of waveform falling down its lane
+  g.save(); g.beginPath(); g.rect(X - 6, 8, W3 + 12, QS - 16); g.clip();
   for (const n of qte.notes) {
-    const x = FX.hx + (n.t - now) * sp;
-    if (x > QS + 20 || (n.state !== 0 && now - n.at > 0.3)) continue;
-    const y = T + n.lane * R + R / 2, hot = n.state === 0 && Math.abs(n.t - now) < QTE_WINDOW;
+    const y = FX.hit - (n.t - now) * sp;
+    if (y < -20 || (n.state !== 0 && now - n.at > 0.3)) continue;
+    const x = X + n.lane * L + L / 2, hot = n.state === 0 && Math.abs(n.t - now) < qte.win;
     g.globalAlpha = n.state === 0 ? 1 : 1 - (now - n.at) / 0.3;
-    g.strokeStyle = n.state === 1 ? '#a9e07a' : n.state === 3 ? '#e3c27a' : n.state === 2 ? '#e2584a' : hot ? '#ffd65a' : '#8fe0a8';
-    g.lineWidth = hot ? 3.5 : 2.5; if (hot) { g.shadowColor = '#ffd65a'; g.shadowBlur = 14; } else g.shadowBlur = 0;
-    const amp = hot ? 12 : 9;
-    g.beginPath();
-    for (let i = 0; i <= 24; i++) { const u = i / 24, px = x - 14 + u * 28, env = Math.sin(u * Math.PI); g.lineTo(px, y + Math.sin(u * Math.PI * 6 + (n.state === 2 ? now * 40 : 0)) * amp * env); }
+    const col = n.state === 1 ? '#a9e07a' : n.state === 3 ? '#e3c27a' : n.state === 2 ? '#e2584a' : hot ? '#ffd65a' : '#8fe0a8';
+    g.fillStyle = 'rgba(15,26,20,0.9)'; g.strokeStyle = col; g.lineWidth = hot ? 3 : 2;
+    if (hot) { g.shadowColor = '#ffd65a'; g.shadowBlur = 14; } else g.shadowBlur = 0;
+    g.beginPath(); g.roundRect(x - 18, y - 11, 36, 22, 7); g.fill(); g.stroke();
+    g.beginPath(); g.lineWidth = 2;
+    for (let i = 0; i <= 20; i++) { const u = i / 20, env = Math.sin(u * Math.PI); g.lineTo(x - 14 + u * 28, y + Math.sin(u * Math.PI * 6 + (n.state === 2 ? now * 40 : 0)) * (hot ? 8 : 6) * env); }
     g.stroke();
   }
   g.restore(); g.globalAlpha = 1;
+  // the keys under the print line
+  for (let l = 0; l < 3; l++) {
+    const x = X + l * L + L / 2, y = FX.hit + 30, fl = now - qte.flash[l] < 0.2, wr = now - qte.wrong[l] < 0.2, on = live[l] && !fl && !wr;
+    g.save(); if (on) { g.shadowColor = '#ffd65a'; g.shadowBlur = 12 + 8 * pulse; }
+    g.fillStyle = fl ? '#a9e07a' : wr ? '#e2584a' : on ? '#ffd65a' : 'rgba(18,13,26,0.9)'; g.strokeStyle = '#f0c060'; g.lineWidth = 2;
+    g.beginPath(); g.roundRect(x - 17, y - 15, 34, 30, 6); g.fill(); g.stroke(); g.restore();
+    g.fillStyle = fl || wr || on ? '#120d1a' : '#f0c060'; g.font = 'bold 18px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(FAX_TXT[l], x, y + 1);
+  }
   g.fillStyle = 'rgba(240,200,120,0.85)'; g.font = '11px ui-monospace, monospace'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  g.fillText(`lines ${qte.hits}/${qte.need}`, QS - 96, QS - 8);
+  g.fillText(`lines ${qte.hits}/${qte.need}`, 16, QS - 10);
   if (qte.sent) { // the verdict, stamped on the paper
     const okay = qte.hits >= qte.need;
-    g.save(); g.translate(QC, 120); g.rotate(-0.16); g.strokeStyle = okay ? '#3e8a3a' : '#c23a2e'; g.fillStyle = g.strokeStyle; g.lineWidth = 4;
-    g.strokeRect(-104, -26, 208, 52); g.font = 'bold 28px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(okay ? 'RECEIVED' : 'PAPER JAM', 0, 2); g.restore();
+    g.save(); g.translate(124, 150); g.rotate(-0.16); g.strokeStyle = okay ? '#3e8a3a' : '#c23a2e'; g.fillStyle = g.strokeStyle; g.lineWidth = 4;
+    g.strokeRect(-96, -24, 192, 48); g.font = 'bold 26px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(okay ? 'RECEIVED' : 'PAPER JAM', 0, 2); g.restore();
   }
 }
 // the blueprint and the flying nails, drawn every frame
@@ -800,7 +804,7 @@ function qteRing(g, now) {
 function qteFrame() {
   if (!qte) return;
   const now = performance.now() / 1000, el = $('qte');
-  for (const n of qte.notes) if (n.state === 0 && now - n.t > QTE_WINDOW) { n.state = 2; n.at = now; qte.boards.push({ ok: false, at: now }); }
+  for (const n of qte.notes) if (n.state === 0 && now - n.t > qte.win) { n.state = 2; n.at = now; qte.boards.push({ ok: false, at: now }); }
   qteDraw(now);
   if (!qte.sent && now > qte.end) {
     qte.sent = true;
@@ -897,7 +901,7 @@ $('lost').onclick = () => location.reload();
 // laptop with a touch screen the controls follow what is used: a mouse click hides them and grabs the pointer (the
 // invisible touch layer would otherwise eat every click, and the mouse never locks), a touch brings them back.
 if (canTouch()) {
-  initTouch($('touch'), look, { grab: () => input.g++, throw: () => input.th++, flop: () => input.fl++ });
+  initTouch($('touch'), look, { grab: () => input.g++, throw: () => input.th++, flop: () => input.fl++, gun: () => input.gn++ });
   setTouchMode(isTouchDevice());
   if (isTouchDevice()) view.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   addEventListener('pointerdown', (e) => {

@@ -237,6 +237,13 @@ void suit(inout vec3 col, inout float ink, vec3 p, float around) {
     if (fy > 0.88 - 0.03 * sin(around * 22.0)) c = uSuitCol2 * (0.9 + 0.1 * sin(around * 40.0)); // lace
     if (abs(fy - 0.6) < 0.045) c = uSuitCol2 * 0.92; // the sash
     ink = max(ink, 0.5 * stroke(abs(fy - 0.645), 0.01));
+  } else if (kind == 6) { // bandages (the mummy): linen strips wound slantwise, each a shade off the next, ink between,
+    // a stain here and there and a loose end hanging
+    float w = (fy * 9.0 + around * 0.55), k = floor(w), f = fract(w);
+    c = uSuitCol * (0.86 + 0.14 * fract(sin(k * 12.9898) * 43758.5453));
+    ink = max(ink, 0.75 * stroke(min(f, 1.0 - f), 0.05));
+    c = mix(c, uSuitCol2, 0.55 * smoothstep(0.62, 0.75, fbm(p * 4.0 + 3.0)));
+    noise = 1.0;
   } else if (kind == 5) { // pajamas: vertical stripes, a collar, buttons down the front
     if (fract(around * 4.5) < 0.42) c = uSuitCol2;
     if (fy > 0.9) c = uSuitCol2 * 0.9;
@@ -254,6 +261,11 @@ void main() {
 
   if (id == 1) { // skin
     col = mix(col, uTint.rgb, uTint.a);
+    if (int(uSuit.z + 0.5) == 6 && !(abs(around) < 0.75 && abs(p.y - uSuit.y - 0.2) < 0.06)) { // the mummy: wound up to the crown, a slit left for the eyes
+      float w = p.y * 26.0 - around * 0.5, f = fract(w);
+      col *= 0.88 + 0.12 * fract(sin(floor(w) * 7.13) * 413.7);
+      ink = max(ink, 0.7 * stroke(min(f, 1.0 - f), 0.06));
+    }
     float dash = vnoise(vec3(around * 4.0, p.y * 60.0, 3.0)) * smoothstep(0.45, 0.75, vnoise(vec3(around * 2.3, p.y * 7.0, 7.0)));
     col *= 1.0 - 0.045 * smoothstep(0.45, 0.8, dash);
     col *= 1.0 - 0.14 * smoothstep(0.8, 0.88, vnoise(p * 75.0)); // speckles

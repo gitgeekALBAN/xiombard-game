@@ -6,9 +6,10 @@ import { lampsOn, toon, LIGHTING_C, day3 } from '../shaders/toon.js';
 import { part } from './models/common.js';
 import { PAL } from './palette.js';
 import { rng } from '../shared/rng.js';
-import { MORGUE, ROAD_Z, OUTFITS, RITES, morgueBoxes, TRAPS, FENCE_SECTIONS, FENCE_HP, fenceSectionAt } from '../shared/layout.js';
+import { MORGUE, ROAD_Z, SLOT, OUTFITS, RITES, morgueBoxes, TRAPS, FENCE_SECTIONS, FENCE_HP, fenceSectionAt } from '../shared/layout.js';
 import { drawCharm } from './models/charms.js';
 import { buildClerk } from './clerks.js';
+import { buildGun } from './models/shovel.js';
 import { buildShafts } from './shafts.js';
 
 // The morgue and what the night does to the yard.
@@ -226,9 +227,77 @@ export function buildMorgue(scene, batch) {
       w(G.box, spec('#e9dcc0'), M([x - 0.2, hy * 2 + 0.01, z - 0.05], [0, 0.3, 0], [0.32, 0.01, 0.24]), 0);
       w(G.cyl6, MAT.iron, M([x + 0.55, hy * 2 + 0.12, z + 0.15], [0, 0, 0], [0.04, 0.24, 0.04]), 0);
       w(G.cone6, MAT.iron, M([x + 0.55, hy * 2 + 0.3, z + 0.15], [0, 0, 0.4], [0.14, 0.12, 0.14]), 0.008);
-    } else if (o.kind === 'cabinet') {
-      w(G.box, MAT.woodDark, M(o.c, [0, 0, R.range(-0.02, 0.02)], [hx * 2, hy * 2, hz * 2]), 0.014);
-      for (let i = 0; i < 3; i++) w(G.box, MAT.boardLight, M([x - hx - 0.01, 0.3 + i * 0.45, z], [0, 0, 0], [0.02, 0.34, hz * 2 - 0.12]), 0);
+    } else if (o.kind === 'shelf') { // open shelves against the east wall, stocked: jars, bottles, boxes, candles, books
+      const back = x + hx - 0.02, lean = R.range(-0.015, 0.015);
+      w(G.box, MAT.woodDark, M([back, hy, z], [0, 0, lean], [0.04, hy * 2, hz * 2]), 0.012); // the back
+      for (const sz of [-1, 1]) w(G.box, MAT.woodDark, M([x, hy, z + sz * (hz - 0.02)], [0, 0, lean], [hx * 2, hy * 2, 0.04]), 0.012); // the sides
+      const levels = [0.06, 0.48, 0.9, 1.32, hy * 2 - 0.02];
+      for (const y of levels) w(G.box, MAT.board, M([x, y, z], [0, 0, lean], [hx * 2, 0.04, hz * 2 - 0.04]), 0.01);
+      const JAR = ['#9a3a5a', '#4f8a5a', '#d9a92e', '#5a6aa8', '#b8642e', '#7a4a8a'];
+      const BOOK = ['#6a2a3a', '#2a4a5a', '#5a4a2a', '#3a2a5a', '#7a5a2a', '#2a5a3a'];
+      for (let l = 0; l < 4; l++) {
+        const y0 = levels[l] + 0.02;
+        let zz = z - hz + 0.08;
+        while (zz < z + hz - 0.1) {
+          const kind = (l * 7 + Math.floor(R() * 5)) % 5, px = x - R.range(0.0, 0.08);
+          if (kind === 0) { // a jar with something pickled in it, a cork lid
+            const r = R.range(0.05, 0.07), h = R.range(0.12, 0.2);
+            w(G.cyl6, spec(JAR[Math.floor(R() * JAR.length)], { rim: 1.2 }), M([px, y0 + h / 2, zz + r], [0, R() * 3, 0], [r, h, r]), 0.006);
+            w(G.cyl6, spec('#a98a5a'), M([px, y0 + h + 0.015, zz + r], [0, 0, 0], [r * 0.8, 0.03, r * 0.8]), 0);
+            zz += r * 2 + 0.03;
+          } else if (kind === 1) { // a bottle with a long neck
+            const r = R.range(0.035, 0.05), h = R.range(0.14, 0.22);
+            const m = spec(JAR[Math.floor(R() * JAR.length)], { rim: 1.3 });
+            w(G.cyl6, m, M([px, y0 + h / 2, zz + r], [0, 0, 0], [r, h, r]), 0.006);
+            w(G.cyl6, m, M([px, y0 + h + 0.04, zz + r], [0, 0, 0], [r * 0.4, 0.08, r * 0.4]), 0);
+            zz += r * 2 + 0.03;
+          } else if (kind === 2) { // a few books, one leaning
+            const n = 2 + Math.floor(R() * 3);
+            for (let i = 0; i < n; i++) {
+              const h = R.range(0.17, 0.26), t = R.range(0.03, 0.05), tilt = i === n - 1 ? 0.25 : R.range(-0.03, 0.03);
+              w(G.box, spec(BOOK[Math.floor(R() * BOOK.length)]), M([px + 0.02, y0 + h / 2, zz + t / 2 + (tilt > 0.1 ? 0.02 : 0)], [tilt, 0, 0], [0.18, h, t]), 0.005);
+              zz += t + 0.005;
+            }
+            zz += 0.04;
+          } else if (kind === 3) { // a box with a lid
+            const s3 = R.range(0.1, 0.16), h = R.range(0.08, 0.14);
+            w(G.box, spec(R() < 0.5 ? '#b89a6a' : '#8a6a4a', { pat: P.planks, p1: 0.2 }), M([px, y0 + h / 2, zz + s3 / 2], [0, R.range(-0.2, 0.2), 0], [0.2, h, s3]), 0.008);
+            zz += s3 + 0.04;
+          } else { // candles, two or three, of different heights
+            const n = 2 + Math.floor(R() * 2);
+            for (let i = 0; i < n; i++) {
+              const h = R.range(0.08, 0.18);
+              w(G.cyl6, spec('#ece2c6'), M([px, y0 + h / 2, zz + 0.025], [0, 0, 0], [0.022, h, 0.022]), 0.004);
+              w(G.cyl6, MAT.iron, M([px, y0 + h + 0.012, zz + 0.025], [0, 0, 0], [0.003, 0.025, 0.003]), 0);
+              zz += 0.06;
+            }
+            zz += 0.03;
+          }
+        }
+      }
+      // on top: a skull and a stuffed raven-ish lump of a bird
+      w(G.sph, MAT.skull2, M([x, levels[4] + 0.08, z - 0.15], [0, -Math.PI / 2, 0], [0.09, 0.1, 0.08]), 0.008);
+      w(G.box, spec('#d9cbb0'), M([x, levels[4] + 0.1, z + 0.18], [0, 0.4, 0], [0.12, 0.18, 0.12]), 0.008);
+    } else if (o.kind === 'slot') { // the slot machine: a plum cabinet with brass trim, its face (reels, lever) to the hall (-x)
+      const plum = spec('#5a2a4a', { rim: 1.2 }), brass = spec('#c9a24a', { rim: 1.4 }), dark = spec('#1a1424');
+      w(G.box, plum, M([x, 0.45, z], [0, 0, 0], [hx * 2, 0.9, hz * 2]), 0.014); // the base
+      w(G.box, plum, M([x + 0.03, 1.22, z], [0, 0, -0.06], [hx * 2 - 0.06, 0.66, hz * 2 - 0.04]), 0.014); // the head, leaning back
+      w(G.cyl6, plum, M([x + 0.05, 1.56, z], [Math.PI / 2, 0, 0], [0.26, hz * 2 - 0.04, 0.2]), 0.014); // the arched top
+      w(G.box, brass, M([x - hx - 0.005, 0.92, z], [0, 0, 0], [0.04, 0.05, hz * 2 + 0.02]), 0.008); // the brass ledge
+      w(G.box, dark, M([x - hx + 0.01, 1.17, z], [0, 0, -0.06], [0.02, 0.28, hz * 2 - 0.12]), 0); // round the reels
+      w(G.box, brass, M([x - hx - 0.01, 0.42, z], [0, 0, 0], [0.08, 0.1, 0.34]), 0.008); // the coin tray
+      w(G.box, dark, M([x - hx - 0.03, 0.43, z], [0, 0, 0], [0.02, 0.06, 0.28]), 0);
+      w(G.box, brass, M([x - hx - 0.005, 0.72, z + 0.18], [0, 0, 0], [0.02, 0.06, 0.03]), 0); // the coin slot
+      w(G.sph, MAT.skull2, M([x - 0.08, 1.88, z], [0, -Math.PI / 2, 0], [0.11, 0.12, 0.09]), 0.01); // a skull on top
+      for (let i = 0; i < 7; i++) w(G.sph, spec(i % 2 ? '#ffd65a' : '#ff6a4a', { rim: 2 }), M([x - hx + 0.02, 1.5 + Math.sin(i / 6 * Math.PI) * 0.12, z - 0.24 + i * 0.08], [0, 0, 0], 0.022), 0); // bulbs
+      w(G.cyl6, MAT.iron, M([x - 0.05, 1.0, z + hz + 0.03], [Math.PI / 2, 0, 0], [0.05, 0.06, 0.05]), 0.006); // the lever's hub
+      for (const sz of [-1, 1]) w(G.box, plum, M([x, 0.03, z + sz * (hz - 0.06)], [0, 0, 0], [hx * 2 + 0.06, 0.06, 0.1]), 0.008); // feet
+    } else if (o.kind === 'counter') { // the mummy's counter: planks, a brass rail, a little bell, ammo boxes on top
+      w(G.box, MAT.board, M([x, hy * 2 - 0.03, z], [0, 0, 0], [hx * 2 + 0.06, 0.06, hz * 2 + 0.04]), 0.012);
+      w(G.box, MAT.boardDark, M([x, hy - 0.03, z], [0, 0, R.range(-0.01, 0.01)], [hx * 2, hy * 2 - 0.06, hz * 2]), 0.012);
+      for (let i = 0; i < 4; i++) w(G.box, MAT.board, M([x - hx - 0.005, 0.15 + i * 0.22, z], [0, 0, R.range(-0.03, 0.03)], [0.02, 0.06, hz * 2 - 0.06]), 0);
+      w(G.sph, MAT.iron, M([x - 0.05, hy * 2 + 0.04, z + hz - 0.12], [0, 0, 0], [0.06, 0.045, 0.06]), 0.006); // the bell
+      for (let i = 0; i < 3; i++) w(G.box, spec(i ? '#6a7a3a' : '#8a3a2a'), M([x + 0.02, hy * 2 + 0.05 + (i === 2 ? 0.1 : 0), z - hz + 0.15 + (i === 2 ? 0.06 : i * 0.13)], [0, 0.2 * i, 0], [0.16, 0.1, 0.12]), 0.006); // bullets
     } else {
       w(G.box, MAT.board, M([x, hy * 2 - 0.04, z], [0, 0, 0], [hx * 2, 0.08, hz * 2]), 0.012);
       for (const sx of [-1, 1]) w(G.box, MAT.boardDark, M([x + sx * (hx - 0.12), hy - 0.04, z], [0, 0, 0], [0.08, hy * 2 - 0.08, hz * 2]), 0.01);
@@ -370,6 +439,98 @@ export function buildMorgue(scene, batch) {
     scene.add(portal, shutter, plate);
     return { k, portal, clerk, shutter, card: cd, open: 0, state: 0, mood: -1 };
   });
+  // The office's two odd corners. The slot machine (south-east): three reels behind glass, painted into a canvas (the
+  // symbols of SLOT), spinning while the host says so and stopping one after another on the drawn result; a lever that
+  // dips when pulled. The mummy's shop (north-east): the mummy behind the counter (a clerk-style character wound in
+  // bandages, clerks.js), the pistol and the tommy gun hung on the wall behind, and a sign over both corners.
+  const office = (() => {
+    const S = Mg.slot, SH = Mg.shop, sl = Mg.office.find((o) => o.kind === 'slot');
+    const rc = document.createElement('canvas'); rc.width = 384; rc.height = 128;
+    const rtex = new THREE.CanvasTexture(rc); rtex.colorSpace = THREE.SRGBColorSpace;
+    const reels = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.21), new THREE.MeshBasicMaterial({ map: rtex, fog: true }));
+    reels.position.set(sl.c[0] - sl.h[0] - 0.005, 1.17, S.z); reels.rotation.set(0, -Math.PI / 2, 0.06);
+    reels.name = 'slot-reels';
+    const lever = new THREE.Group();
+    lever.add(part(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 6), toon('#9a98a8'), { pos: [0, 0.21, 0], outline: 0.006 }));
+    lever.add(part(new THREE.SphereGeometry(0.06, 10, 8), toon('#c23a2e'), { pos: [0, 0.44, 0], outline: 0.008 }));
+    lever.position.set(sl.c[0] - 0.05, 1.0, S.z + sl.h[2] + 0.08);
+    lever.name = 'slot-lever';
+    // the guns on show on the wall behind the mummy
+    const wall = [1, 2].map((k, i) => {
+      const g = buildGun(k);
+      g.scale.setScalar(1.3);
+      g.position.set(Mg.x1 - Mg.t - 0.05, 1.75 + i * 0.32, SH.z - 0.15);
+      g.rotation.set(0, Math.PI / 2, -Math.PI / 2); // barrel along +z, top to the hall
+      g.name = 'shop-gun';
+      return g;
+    });
+    // a sign: one canvas, two planks
+    const sc = document.createElement('canvas'); sc.width = 512; sc.height = 256;
+    const sg = sc.getContext('2d');
+    [['GUNS & GOODS', '#e9dcbc'], ['LUCKY SKULL', '#ffd65a']].forEach(([t, col], i) => {
+      sg.fillStyle = i ? '#3b1a2e' : '#3a2a20'; sg.fillRect(0, i * 128, 512, 128);
+      sg.strokeStyle = '#c9a24a'; sg.lineWidth = 8; sg.strokeRect(6, i * 128 + 6, 500, 116);
+      sg.fillStyle = col; sg.font = 'bold 64px Georgia, serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText(t, 256, i * 128 + 68, 470);
+    });
+    const stex = new THREE.CanvasTexture(sc); stex.colorSpace = THREE.SRGBColorSpace;
+    const signMat = new THREE.MeshBasicMaterial({ map: stex, fog: true });
+    const sign = (i, pos) => {
+      const g = new THREE.PlaneGeometry(0.9, 0.225), uv = g.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) * 0.5 + (i ? 0 : 0.5));
+      const m = new THREE.Mesh(g, signMat); m.position.set(...pos); m.rotation.y = -Math.PI / 2; m.name = 'office-sign'; return m;
+    };
+    const signs = [sign(0, [Mg.x1 - Mg.t - 0.02, 2.45, SH.z - 0.1]), sign(1, [Mg.x1 - Mg.t - 0.02, 2.3, S.z])];
+    scene.add(reels, lever, ...wall, ...signs);
+    const mummy = buildClerk('mummy', scene, SH.x, SH.z, 1.75, -Math.PI / 2);
+    mummy.setMood(0);
+    // the reels: SLOT's symbols, drawn simply in a cell each
+    const sym = (g, id, cx, cy, r) => {
+      g.save(); g.translate(cx, cy); g.lineWidth = 4; g.strokeStyle = '#120d1a';
+      const blob = (col, f) => { g.fillStyle = col; g.beginPath(); f(); g.fill(); g.stroke(); };
+      if (id === 'skull') { blob('#efe6cf', () => g.arc(0, -4, r * 0.7, 0, Math.PI * 2)); g.fillStyle = '#120d1a'; for (const s of [-1, 1]) { g.beginPath(); g.arc(s * r * 0.28, -6, r * 0.17, 0, Math.PI * 2); g.fill(); } g.fillRect(-r * 0.3, r * 0.45, r * 0.6, 6); }
+      else if (id === 'coin') { blob('#f0c060', () => g.arc(0, 0, r * 0.75, 0, Math.PI * 2)); g.fillStyle = '#7a5a1a'; g.font = `bold ${r}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', 0, 2); }
+      else if (id === 'bag') { blob('#b8863a', () => { g.moveTo(-r * 0.7, r * 0.7); g.quadraticCurveTo(-r * 0.9, -r * 0.2, -r * 0.25, -r * 0.45); g.lineTo(r * 0.25, -r * 0.45); g.quadraticCurveTo(r * 0.9, -r * 0.2, r * 0.7, r * 0.7); g.closePath(); }); g.fillStyle = '#ffd65a'; g.font = `bold ${r * 0.8}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$$', 0, r * 0.2); }
+      else if (id === 'croc') { blob('#5f8a3a', () => g.ellipse(0, 4, r * 0.9, r * 0.35, 0, 0, Math.PI * 2)); g.fillStyle = '#efe6cf'; for (let i = -3; i <= 3; i++) g.fillRect(i * 8 - 2, -4, 4, 6); g.fillStyle = '#120d1a'; g.beginPath(); g.arc(r * 0.45, -4, 4, 0, Math.PI * 2); g.fill(); }
+      else if (id === 'boot') blob('#8a4f2e', () => { g.moveTo(-r * 0.4, -r * 0.7); g.lineTo(r * 0.1, -r * 0.7); g.lineTo(r * 0.1, r * 0.2); g.lineTo(r * 0.8, r * 0.3); g.lineTo(r * 0.8, r * 0.7); g.lineTo(-r * 0.4, r * 0.7); g.closePath(); });
+      else if (id === 'shovel') { g.rotate(0.6); blob('#8a5f3e', () => g.rect(-4, -r * 0.9, 8, r * 1.1)); blob('#a3a6b4', () => { g.moveTo(-r * 0.35, r * 0.15); g.lineTo(r * 0.35, r * 0.15); g.lineTo(r * 0.25, r * 0.8); g.lineTo(0, r * 0.95); g.lineTo(-r * 0.25, r * 0.8); g.closePath(); }); }
+      else if (id === 'gate') { for (let i = -2; i <= 2; i++) blob('#8a6a4a', () => g.rect(i * r * 0.32 - 5, -r * 0.7, 10, r * 1.4)); blob('#5b5868', () => g.rect(-r * 0.85, -r * 0.2, r * 1.7, 8)); }
+      else if (id === 'crate') { blob('#b89a6a', () => g.rect(-r * 0.7, -r * 0.6, r * 1.4, r * 1.2)); g.beginPath(); g.moveTo(-r * 0.7, -r * 0.6); g.lineTo(r * 0.7, r * 0.6); g.stroke(); }
+      else if (id === 'bullet') for (const s of [-1, 0, 1]) { blob('#c9a24a', () => g.rect(s * r * 0.45 - 7, -r * 0.2, 14, r * 0.8)); blob('#9a6a3a', () => { g.moveTo(s * r * 0.45 - 7, -r * 0.2); g.quadraticCurveTo(s * r * 0.45, -r * 0.9, s * r * 0.45 + 7, -r * 0.2); g.closePath(); }); }
+      g.restore();
+    };
+    const STOP = [0.9, 1.4, 1.9]; // seconds after the pull each reel stops (TUNING.slotSpin is 2.4)
+    let st = [99, 0, 1, 2, -1], recv = 0, drawn = '', leverT = 9;
+    const paint = (et) => {
+      const g = rc.getContext('2d');
+      g.fillStyle = '#f3ead2'; g.fillRect(0, 0, 384, 128);
+      for (let i = 0; i < 3; i++) {
+        const cx = 64 + i * 128, spin = et < STOP[i];
+        g.save(); g.beginPath(); g.rect(i * 128 + 4, 4, 120, 120); g.clip();
+        if (spin) { // a blur of symbols rolling down
+          const off = (et * 9 + i * 0.37) % 1;
+          for (let k = -1; k <= 1; k++) { g.globalAlpha = 0.55; sym(g, SLOT[(Math.floor(et * 9) + k + i * 3 + 90) % SLOT.length].id, cx, 64 + (k + off) * 110, 40); }
+          g.globalAlpha = 1;
+        } else sym(g, SLOT[st[1 + i]].id, cx, 64, 44);
+        g.restore();
+        g.strokeStyle = '#3a2a20'; g.lineWidth = 6; g.strokeRect(i * 128 + 3, 3, 122, 122);
+      }
+      const won = et >= STOP[2] && st[4] > 0;
+      if (won) { g.strokeStyle = Math.floor(et * 6) % 2 ? '#ffd65a' : '#ff6a4a'; g.lineWidth = 10; g.strokeRect(5, 5, 374, 118); }
+      rtex.needsUpdate = true;
+    };
+    paint(99);
+    return {
+      set(slot) { if (!slot) return; if (slot[0] < st[0] - 0.5) leverT = 0; st = slot; recv = performance.now() / 1000; },
+      update(dt, time) {
+        const et = st[0] + (performance.now() / 1000 - recv), key = et < STOP[2] + 2.5 ? Math.floor(et * 30) : 'still' + st.join();
+        if (key !== drawn) { drawn = key; paint(et); }
+        leverT += dt;
+        const pull = leverT < 0.5 ? Math.sin(Math.min(1, leverT / 0.5) * Math.PI) : 0;
+        lever.rotation.z = pull * 1.1; // dips toward the hall
+        mummy.update(dt, time, 1);
+      },
+    };
+  })();
   // The old fax on the clerk's desk, a crooked plum box on little brass feet: a rotary dial and a handset on its cradle
   // on top, a paper roll at the back feeding into it, a brass gramophone horn curling up behind (it shrieks when a note
   // comes in), a slot in the front and a wire tray the note creeps out onto (printOut in the sim), a red lamp.
@@ -482,8 +643,10 @@ export function buildMorgue(scene, batch) {
     },
     // per frame: the shutter rolls up when open (and rattles while the clerk is on the way), the clerk steps up to the
     // counter, the portal swirls
+    setSlot(slot) { office.set(slot); },
     updateWindows(dt, time) {
       shafts.update(time);
+      office.update(dt, time);
       for (const w of windows) {
         w.open += ((w.state === 2 ? 1 : 0) - w.open) * Math.min(1, dt * 3);
         const rattle = w.state === 1 ? Math.sin(time * 40) * 0.006 : 0;

@@ -87,6 +87,12 @@ const SOUNDS = {
   rooster: (v) => { [[660, 880, 0.14], [880, 990, 0.14], [990, 1180, 0.5], [1180, 700, 0.35]].reduce((t, [a, b, d]) => { tone('square', a, b, d, 0.09 * v, t); return t + d; }, 0); },
   // the old fax: an urgent double ring, a dial-up warble while it is tuned, a rattling print
   faxRing: (v) => { for (const d of [0, 0.32]) { tone('square', 880, 870, 0.22, 0.06 * v, d); tone('square', 1170, 1160, 0.22, 0.04 * v, d); } },
+  coin: (v) => { tone('square', 988, 988, 0.08, 0.08 * v); tone('square', 1319, 1319, 0.3, 0.08 * v, 0.08); },
+  slotPull: (v) => { noise(0.12, 900, 0.3 * v); for (let i = 0; i < 18; i++) tone('triangle', 700 + (i % 3) * 120, 700 + (i % 3) * 120, 0.04, 0.05 * v, 0.15 + i * 0.1); },
+  jackpot: (v) => { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone('square', f, f, 0.12, 0.07 * v, i * 0.09)); },
+  pistol: (v) => { noise(0.18, 2600, 0.9 * v); tone('sine', 160, 45, 0.16, 0.6 * v); },
+  tommy: (v) => { noise(0.08, 3200, 0.7 * v); tone('sine', 140, 60, 0.07, 0.45 * v); },
+  click: (v) => { tone('square', 2200, 1800, 0.02, 0.15 * v); },
   faxBeep: (v) => { [1300, 2100, 1700, 980, 2400].forEach((f, i) => tone('sine', f, f * 1.02, 0.09, 0.07 * v, i * 0.1)); },
   faxPrint: (v) => { for (let i = 0; i < 10; i++) noise(0.04, 2400, 0.12 * v, i * 0.07); tone('square', 220, 200, 0.7, 0.03 * v); },
   // the last seconds before sunset: a heartbeat, lub-dub: two soft, muffled low thumps, the second a little higher
@@ -234,4 +240,24 @@ export async function musicProbe(night, secs = 16) {
   let s = 0, pk = 0; const d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i++) { s += d[i] * d[i]; pk = Math.max(pk, Math.abs(d[i])); }
   return { rms: Math.sqrt(s / d.length), peak: pk };
+}
+
+// Rain: a steady hiss (filtered noise looped) and a soft low patter under it, faded in while it rains. Quieter under
+// the morgue's roof (indoors: a duller, lower hiss on the shingles).
+let rainNodes = null;
+export function setRain(on, indoors = false) {
+  if (!ctx) return;
+  if (!rainNodes) {
+    const len = 2 * ctx.sampleRate, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    let b = 0;
+    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b = 0.97 * b + 0.03 * w; d[i] = w * 0.6 + b * 3 + (Math.random() < 0.0015 ? (Math.random() - 0.5) * 3 : 0); }
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 3500;
+    const g = ctx.createGain(); g.gain.value = 0;
+    src.connect(f).connect(g).connect(ctx.destination); src.start();
+    rainNodes = { f, g };
+  }
+  const t = ctx.currentTime;
+  rainNodes.g.gain.setTargetAtTime(on ? (indoors ? 0.05 : 0.11) * VOLUME : 0, t, 0.8);
+  rainNodes.f.frequency.setTargetAtTime(indoors ? 900 : 3500, t, 0.3);
 }

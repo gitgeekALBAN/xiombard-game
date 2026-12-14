@@ -149,7 +149,8 @@ export class Post {
     f.uVig.value = day3(0.85, 0.7, LIGHTING_C ? 0.26 : 0.5, k);
     f.uFg.value = day3(0.25, 0.3, LIGHTING_C ? 0 : 0.42, k);
     f.uSat.value = day3(1.0, 1.1, LIGHTING_C ? 1.08 : 1.14, k) - 0.3 * GLOOM * day3(0.6, 0.8, 1, k);
-    f.uGloom.value = GLOOM * day3(1, 0.9, 1, k);
+    f.uGloom.value = GLOOM * day3(1, 0.9, 1, k) + 0.6 * (this.wet || 0); // rain: greyer, duller, more vignette
+    f.uSat.value -= 0.15 * (this.wet || 0);
     f.uDark.value = GLOOM * day3(0.25, 0.1, 0, k); // nights darker still, all over
     f.uGrain.value = this.quality === 'high' ? (LIGHTING_C ? day3(0.035, 0.035, 0.012, k) : 0.035) : 0;
   }

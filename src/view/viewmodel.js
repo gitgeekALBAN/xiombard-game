@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { toon } from '../shaders/toon.js';
-import { buildShovel, buildHammer } from './models/shovel.js';
+import { buildShovel, buildHammer, buildGun } from './models/shovel.js';
 import { part, geo } from './models/common.js';
 import { buildCharmStack } from './models/charms.js';
 import { RITES } from '../shared/layout.js';
@@ -29,6 +29,11 @@ export function createViewmodel(camera) {
   hammerGrip.visible = false;
   root.add(hammerGrip);
   let hammerT = 0;
+  // the guns from the mummy's shop, in place of the shovel while one is out (G): barrel ahead, a kick on every shot
+  const gunGrip = new THREE.Group(), guns = [1, 2].map((k) => { const g = buildGun(k); g.rotation.x = -Math.PI / 2; g.scale.setScalar(k === 2 ? 0.6 : 0.75); g.visible = false; gunGrip.add(g); return g; });
+  gunGrip.visible = false;
+  root.add(gunGrip);
+  let kickT = 9;
   root.add(tool);
   root.visible = false;
   camera.add(root);
@@ -56,18 +61,29 @@ export function createViewmodel(camera) {
       charm.position.set(0.2 + 0.08 * w, -0.33 + (chant ? 0.06 : 0) + Math.sin(charmT * 1.6) * 0.006, -0.55); // in the right hand, lower right
       charm.rotation.set(-0.12, 0, -0.35 * w);
     },
+    kick() { kickT = 0; },
     // the mitten takes the color of your digger's mittens
     setColor(hex) {
-      if (mitten) { tool.remove(mitten); hammerGrip.remove(mitten.userData.twin); }
+      if (mitten) { tool.remove(mitten); hammerGrip.remove(mitten.userData.twin); gunGrip.remove(mitten.userData.twin2); }
       mitten = part(geo.SPH_LO, toon(hex, { mottle: 0.3 }), { pos: [0, 0.02, 0.012], scale: [0.05, 0.062, 0.05], outline: 0.008 });
       tool.add(mitten);
       mitten.userData.twin = mitten.clone(); // the same mitten round the hammer's grip
       hammerGrip.add(mitten.userData.twin);
+      mitten.userData.twin2 = mitten.clone(); mitten.userData.twin2.position.set(0, -0.01, -0.03); // round the gun's grip
+      gunGrip.add(mitten.userData.twin2);
     },
     // show: draw it at all; speed: how fast you are moving (m/s); dig, swing: what the simulation says you are doing
-    update(dt, { show, speed, dig, swing, hammer: hm }) {
+    update(dt, { show, speed, dig, swing, hammer: hm, gun = 0 }) {
       root.visible = show;
-      hammerGrip.visible = !!hm; tool.visible = !hm;
+      const armed = gun > 0 && !hm;
+      hammerGrip.visible = !!hm; tool.visible = !hm && !armed; gunGrip.visible = armed;
+      guns.forEach((g, i) => { g.visible = gun === i + 1; });
+      if (armed) { // held out ahead, low and to the right; a kick back and up on every shot
+        kickT += dt;
+        const k = Math.max(0, 1 - kickT / (gun === 2 ? 0.07 : 0.16)), bob = Math.sin(time * 1.6) * 0.004 + Math.abs(Math.cos(phase)) * 0.012 * Math.min(speed / 4, 1.4);
+        gunGrip.position.set(0.22, -0.25 + bob + 0.015 * k, -0.5 + 0.06 * k);
+        gunGrip.rotation.set(0.04 + 0.35 * k, 0.06, 0, 'YXZ');
+      }
       if (hm) {
         hammerT += dt;
         const k = (hammerT % HAMMER) / HAMMER; // up slowly, then down hard; the blow lands at 0.75

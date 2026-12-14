@@ -11,8 +11,9 @@ hinge like an awning, and the body rides out of the dark coach on a rubber belt,
 `rideIn`, rig 7 in `paint-props.js`) → its **delivery note** comes with it: a physical
 card (`note` entity) with the name, the outfit, the charm for the blessing and the candles: it comes in on the **old fax**
 on the clerk's desk (`MORGUE.fax`; E there opens the fax's own timing game, `faxDraw` in `main.js`: a sheet curls out of
-the machine at the top, a strip of signal tape runs underneath in four rows, W A S D, and beeps scroll left to the print
-head; a key in time prints the next of the note's six lines, 4 of 6 and the note creeps out of the slot in jerks onto the
+the machine on the left, a signal strip with three lanes on the right, A S D (or the arrows), and beeps fall down them to
+the print line, as in a rhythm game (slower and more forgiving than the workbench: `FAX_TRAVEL`, `FAX_WINDOW`); a key in time
+prints the next of the note's six lines, 4 of 6 and the note creeps out of the slot in jerks onto the
 brass tray (`printOut`), too few a paper jam: `faxQueue`, `openFax`/`finishFax`. A beep missed on the name, the dress,
 the charm or the candles **smears part of that line** (`body.blot`, the letters from `blotSpan` in `layout.js`): on the
 paper, on the card and every copy of it, and on the HUD card, where a smeared line also gets no tick or cross, so the
@@ -45,8 +46,8 @@ outfit, blessing and the candles were all right, sad when anything was missed (r
 ghost). Nails are not part of it (decided 2026-12-04, as in the spec): a nailed coffin makes a bad grave dig out twice as
 slowly. A burial left unfinished sends its ghost off at nightfall, sad: out of the body, or out of a grave whose candles
 were never lit.
-**Controls (decided):** only E picks things up and puts them down (stations too); the left mouse button swings the
-shovel, or digs while you stand at a plot to dig or fill (on a touch screen GRAB does both). A shovel blow knocks any
+**Controls (decided):** only E picks things up and puts them down (stations too); G takes a bought gun out or away; the left mouse button swings the
+shovel (or shoots while a gun is out), or digs while you stand at a plot to dig or fill (on a touch screen GRAB does both). A shovel blow knocks any
 digger in its arc off their feet, friends too (`landWhack`). A knocked-out digger gets up after 5 s, sooner by mashing
 Space, at once if a friend whacks them with the shovel or pulls them up with E (`downedFriend`/`helpUp`); a friend gone
 limp on purpose is picked up and carried with E instead. Anything thrown that hits someone knocks a digger off their
@@ -56,7 +57,7 @@ without hurting it (`checkThrown`).
 white powder, a dead crocodile or a live one instead of a body. Each belongs at one of two windows in the office end of
 the morgue (`MORGUE.windows`: Lost & Found, Police!). The windows are shut: E at the counter rings the bell, the clerk
 comes in 6 s, the shutter rolls up on a swirling "portal" into their office (`portalMaterial`) and the clerk beams at
-the right thing (+2) or gets cross and pushes the wrong one back out. The clerks are crew-style characters dressed for
+the right thing (+2 and `TUNING.windowCoins` coins) or gets cross and pushes the wrong one back out. The clerks are crew-style characters dressed for
 the job (`view/clerks.js`: the police in a navy peaked cap with a gold badge, Lost & Found in a felt hat, patched all
 over). A card beside each window counts down (opens in / closes in) or says ring the bell / closed till dawn: the
 windows do not work at night. A live crocodile must be knocked out
@@ -66,6 +67,23 @@ upgrades it buys come later). It can also go in a coffin like a body (`itemCoffi
 out cold): close the lid, nail it, bury it — the coffin's `passenger` is then `{ item }`. A live crocodile waddles about, lashes anyone close with its tail (they go limp) and
 wriggles out of your arms now and then.
 A body let go over a free station table is laid out straight on it (`tableAssist`), like a body dropped at a coffin.
+**The office's corners (decided 2026-12-14):** the empty cabinets are open shelves stocked with jars, bottles, books,
+boxes and candles (`kind: 'shelf'` in `MORGUE.office`). In the south-east corner a **slot machine** (`MORGUE.slot`): E pays a
+coin and pulls the lever (`spinSlot`/`updateSlot`), three reels (a canvas in `view/morgue.js`) stop one after another
+(`TUNING.slotSpin`); three of a kind wins its `SLOT` prize: $10, a $30 jackpot, a crocodile (live or dead) by the
+machine, swift boots (everyone runs 10% faster, up to 3), iron shovels (two hits on a special), iron hinges (both gates
++30), a crate (+3 boards, +6 nails) or bullets; anything else is nothing. In the north-east corner the **mummy's shop**
+(`MORGUE.shop`): a mummy behind a counter (a clerk-style character, `mummy` in `view/clerks.js`, its bandages painted by
+suit kind 6 in `chars/material.js`), the guns on the wall, "GUNS & GOODS" over it. E opens its list (`SHOP`, the outfit
+choice's panel; keys 1-3): a pistol ($15, 12 bullets), a tommy gun ($40, 60, it takes the pistol's place), bullets ($5,
+24). **Guns:** G takes the gun out or puts it away (GUN on a touch screen); while it is out a click (or the shovel's E or
+GRAB) shoots (`shoot` in the sim): a bullet goes where you look with a little aim help (`TUNING.gunCone`), walls stop it,
+a zombie hit is knocked down like a shovel blow (a special takes three), a live crocodile is stunned, friends are never
+hit; the tommy gun keeps firing while the button is held. The view draws a tracer and a muzzle flash (`shot` event),
+the gun in the hand for others and in `vmScene` for yourself, with a kick.
+**Rain (decided 2026-12-14):** a day turns wet with `TUNING.rainChance` (`sim.rain`, rolled in `startDay`, `?rain=1|0`
+forces it): streaks around the camera moved by the vertex shader (`view/rain.js`, never inside the morgue), a thicker
+haze and a greyer grade, and a looped hiss (`setRain` in `audio.js`, duller indoors).
 **The delivery note on demand:** N (NOTE on a touch screen) pins the last note you saw open (`memo` per player in the
 state), wherever you are. **A blessing can be redone:** with a blessed body on the bier, hold F to take the charms again.
 **The loop (decided 2026-11-26, the "Coffin Crew" spec, iteration 1):** the day presses with time, the night matters, and

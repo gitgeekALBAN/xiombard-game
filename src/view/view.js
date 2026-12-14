@@ -16,7 +16,8 @@ import { zombieRig } from '../shared/zombies.js';
 import { corpseRig } from '../shared/corpses.js';
 import { buildCrew } from './crew.js';
 import { createViewmodel } from './viewmodel.js';
-import { sfx } from '../audio.js';
+import { sfx, setRain } from '../audio.js';
+import { createRain } from './rain.js';
 import { isTouchDevice } from '../touch.js';
 import { Post } from './post.js';
 import { Sun } from './sun.js';
@@ -182,6 +183,20 @@ export class View {
       this.billboards.push(m);
       return m;
     });
+    this.rain = createRain(this.scene); // a wet day: streaks around the camera (rain.js) and its hiss (audio.js)
+    this.rainKey = '';
+    // gunshots: a pool of tracers (thin glowing sticks) and muzzle flashes (a star of light), see shot()
+    this.tracerMat = new THREE.MeshBasicMaterial({ color: '#ffe9a0', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    this.tracers = Array.from({ length: 8 }, () => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 4, 1, true), this.tracerMat.clone());
+      m.visible = false; m.renderOrder = 4; this.scene.add(m); return m;
+    });
+    this.flashes = Array.from({ length: 6 }, () => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.puffs[0].material.clone());
+      m.material.uniforms.uColor.value.set('#ffd860'); m.material.blending = THREE.AdditiveBlending;
+      m.visible = false; m.renderOrder = 4; m.userData.billboard = true;
+      this.scene.add(m); this.billboards.push(m); return m;
+    });
     // Debug: set view.debugCam = { p: [x, y, z], t: [x, y, z] } to override the camera (screenshots, tuning).
     this.debugCam = null;
     this.ents = new Map();
@@ -216,10 +231,11 @@ export class View {
     DAY.value = k;
     const fog = this.scene.fog;
     dayColor(FOG_DAY, k, fog.color);
-    fog.density = day3(...FOG_DENSITY_DAY, k);
+    fog.density = day3(...FOG_DENSITY_DAY, k) * (1 + 0.6 * (this.rain ? this.rain.amount : 0)); // rain thickens the haze
     const hz = fog.color.getRGB(_rgb, THREE.SRGBColorSpace);
     this.sky.material.uniforms.uHorizon.value.set(hz.r, hz.g, hz.b);
     this.world.setDay(k);
+    this.post.wet = this.rain ? this.rain.amount : 0;
     this.post.setDay(k);
     dayColor(SHADOW_DAY, k, this.shadowMat.uniforms.uColor.value);
     this.shadowMat.uniforms.uOpacity.value = day3(0.62, 0.56, 0.5, k);
@@ -292,6 +308,7 @@ export class View {
       if (ev.type === 'sfx') sfx(ev.name, ev.pos, this.camera.position);
       else if (ev.type === 'toast') this.toast(ev.text, ev.pos, ev.big);
       else if (ev.type === 'puff') this.puff(ev.pos, ev.kind);
+      else if (ev.type === 'shot') this.shot(ev);
       else if (ev.type === 'ghost') this.ghosts.spawn(ev.pos, ev.happy);
     }
     this.world.setYard(st);
@@ -318,7 +335,9 @@ export class View {
         const p = pl.get(e.id);
         const sh = e.groups[CP.armR].userData.shovel;
         const own = e.id === this.myId && this.fpNow, hm = e.groups[CP.armR].userData.hammer;
-        if (sh && p) sh.visible = !p.busy && !p.hm && !own; // always in hand, except when both mittens are full (your own is the one at the camera)
+        if (sh && p) sh.visible = !p.busy && !p.hm && !p.arm && !own; // always in hand, except when both mittens are full (your own is the one at the camera)
+        const guns = e.groups[CP.armR].userData.guns;
+        if (guns && p) guns.forEach((g, i) => { g.visible = !!p.arm && p.gun === i + 1 && !p.busy && !p.hm && !own; }); // a gun out takes the shovel's place
         if (hm && p) hm.visible = !!p.hm && !own; // the hammer while nailing or repairing
         if (p) e.crew.setMood(MOOD_FORCED ?? p.mood ?? 0); // the face they pull
         const ch = e.groups[CP.armR].userData.charm;
@@ -389,6 +408,14 @@ export class View {
       }
     }
     this.graves.update(this.time);
+    { // the rain follows the camera; its hiss is duller under the roof
+      const wet = !!(this.state && this.state.rain), cp = this.camera.position;
+      this.rain.update(dt, this.time, cp, wet, DAY.value);
+      const key = `${wet}|${insideMorgue(cp.x, cp.z)}`;
+      if (key !== this.rainKey) { this.rainKey = key; setRain(wet, insideMorgue(cp.x, cp.z)); }
+    }
+    for (const m of this.tracers) { if (!m.visible) continue; m.userData.t += dt; m.material.opacity = Math.max(0, 1 - m.userData.t / 0.09); if (m.userData.t > 0.09) m.visible = false; }
+    for (const m of this.flashes) { if (!m.visible) continue; m.userData.t += dt; m.material.uniforms.uT.value = 0.2 + m.userData.t * 6; if (m.userData.t > 0.06) m.visible = false; }
     for (const m of this.puffs) {
       if (!m.visible) continue;
       const t = (m.material.uniforms.uT.value += dt / 0.6);
@@ -455,7 +482,7 @@ export class View {
     const moved = Math.hypot(this.camTarget.x - this.lastEye.x, this.camTarget.z - this.lastEye.z) / Math.max(dt, 1e-3);
     this.lastEye.copy(this.camTarget);
     this.fpNow = fp && !this.debugCam;
-    this.viewmodel.update(dt, { show: this.fpNow && !!meState && !meState.busy, speed: Math.min(moved, 8), dig: !!meState?.dig, swing: !!meState?.sw, hammer: !!meState?.hm });
+    this.viewmodel.update(dt, { show: this.fpNow && !!meState && !meState.busy, speed: Math.min(moved, 8), dig: !!meState?.dig, swing: !!meState?.sw, hammer: !!meState?.hm, gun: meState && meState.arm ? meState.gun : 0 });
     this.viewmodel.updateCharm(dt, { fp: this.fpNow && !!meState, ch: meState ? meState.ch ?? -1 : -1, chant: !!meState?.chant });
     if (this.debugCam) this._sunFocus.set(...this.debugCam.t); else this._sunFocus.copy(this.camTarget);
     this.sun.update(this.renderer, this.scene, this._sunFocus, this.post.quality === 'high' ? 1 : 2, [this.world.morgue.roof], this.time);
@@ -570,6 +597,21 @@ export class View {
     m.userData.size = [2.2, 1.5, 1.6][kind] || 1.5;
     m.position.set(pos[0], pos[1], pos[2]);
     m.visible = true;
+  }
+
+  // a gunshot (the sim's 'shot' event): a bright tracer from the muzzle to where it hit and a flash at the muzzle, both
+  // gone in a blink; my own shot kicks the gun in my hands
+  shot(ev) {
+    const a = new THREE.Vector3(...ev.from), b = new THREE.Vector3(...ev.to), d = b.clone().sub(a), len = d.length();
+    if (len < 0.05) return;
+    const t = this.tracers.find((m) => !m.visible) || this.tracers[0];
+    t.position.copy(a).addScaledVector(d, 0.5);
+    t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    t.scale.set(1, len, 1);
+    t.userData.t = 0; t.visible = true;
+    const f = this.flashes.find((m) => !m.visible) || this.flashes[0];
+    f.position.copy(a); f.userData.t = 0; f.visible = true; f.scale.setScalar(ev.gun === 2 ? 0.35 : 0.45);
+    if (ev.by === this.myId) this.viewmodel.kick();
   }
 
   toast(text, pos, big) {

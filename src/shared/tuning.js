@@ -66,7 +66,13 @@ export const TUNING = {
   // --- the fax in the office: every body's delivery note comes in on it (a timing game too) ---
   faxNotes: 6,            // beats: one printed line each
   faxHits: 4,             // ... hit in time to get a readable note
-  faxBeat: 0.55,
+  faxBeat: 0.7,
+  windowCoins: 2,         // a coin or two from a clerk for the right thing at the right window
+  slotSpin: 2.4,          // seconds the reels spin
+  rainChance: 0.4,        // a day (and its night) that turns wet
+  gunRange: 26,           // meters a bullet carries
+  gunCone: 0.12,          // radians either side of where you look that still hit (aim assist)
+  gunCooldown: [0, 0.32, 0.11], // seconds between shots: pistol, tommy gun (held down: it keeps firing)
 
   // --- plots ---
   plotsStart: 10,         // marked at the start (2 rows of 5); more rows are marked when the morning needs them

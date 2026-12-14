@@ -6,7 +6,7 @@ import { ZOMBIES, ZTYPE, Z_WALKERS, Z_DRAGGER, Z_DOGS, Z_ODD, zombieRig, zombieP
 import {
   PLOTS, PLOT_HALF, PLOT_MAX_DEPTH, PLOT_MIN_DEPTH, COFFIN, TRUCK, TRUCK_STOP_X, TRUCK_START_X,
   ROAD_Z, FENCE, ROAD_HALF, SPAWN, CARPENTER, staticBoxes,
-  MORGUE, OUTFITS, outfitLabel, RITES, riteLabel, CANDLES, MAX_CANDLES, candleLabel, NOTE, ODDITIES, ODD_CHANCE, WINDOW_LABEL, NAIL_COST, insideMorgue, atStation, FENCE_SECTIONS, FENCE_HP, fenceSectionAt, TRAPS, TRAP_DUR,
+  MORGUE, OUTFITS, outfitLabel, RITES, riteLabel, CANDLES, MAX_CANDLES, candleLabel, NOTE, ODDITIES, ODD_CHANCE, WINDOW_LABEL, SHOP, SLOT, NAIL_COST, insideMorgue, atStation, FENCE_SECTIONS, FENCE_HP, fenceSectionAt, TRAPS, TRAP_DUR,
   GATES, GATE_HALF, gateNear, ZOMBIE_SPAWNS, PLOT_ROWS,
 } from '../shared/layout.js';
 import { TUNING } from '../shared/tuning.js';
@@ -59,6 +59,7 @@ export class Sim {
   constructor(opts = {}) {
     // ?daylen / ?nightlen fix both halves for every day (tests); otherwise they grow with the days (TUNING)
     this.fixedDay = opts.dayLen || 0;
+    this.forceRain = opts.rain; // ?rain=1 / ?rain=0: wet or dry every day (testing)
     this.fixedNight = opts.nightLen || 0;
     this.dayLen = this.fixedDay || TUNING.dayLen(1);
     this.nightLen = this.fixedNight || TUNING.nightLen(1);
@@ -92,7 +93,11 @@ export class Sim {
     this.time = 0;
     this.acc = 0;
     this.score = 0;   // peace points
-    this.cash = 0;    // money from odd things buried quietly (for upgrades, later)
+    this.cash = 0;    // money: the day's quota, odd things buried quietly, the slot machine; spent at the mummy's shop
+    this.coins = 0;   // from the clerks at the hand-in windows; one a spin at the slot machine
+    this.upg = { boots: 0, shovel: 0 }; // won at the slot machine: faster running, a harder shovel
+    this.slot = { t: -99, r: [0, 1, 2], prize: -1, paid: true }; // the reels: when they were pulled, where they stop, the prize (index into SLOT, -1 none)
+    this.rain = this.forceRain != null ? !!+this.forceRain : false; // the weather: a wet day and night (see startDay)
     // Bodies laid to rest since this morning ("Buried X of Y": Y is counted live, see dayTotal).
     this.today = 0;
     this.windows = { lost: { state: 'closed', t: 0, react: 0, reactT: 0 }, police: { state: 'closed', t: 0, react: 0, reactT: 0 } }; // see ringBell
@@ -350,9 +355,119 @@ export class Sim {
     win.react = 1;
     this.removeEnt(e);
     this.score += 2;
-    this.emit('toast', { text: k === 'lost' ? `Lost & Found: "${o.label}! The owner will be so relieved." +2` : `Police: "We'll take it from here. Good citizens!" +2`, pos, big: true });
+    this.coins += TUNING.windowCoins; // and a coin or two for the slot machine
+    this.emit('toast', { text: (k === 'lost' ? `Lost & Found: "${o.label}! The owner will be so relieved." +2` : `Police: "We'll take it from here. Good citizens!" +2`) + ` · +${TUNING.windowCoins} coins`, pos, big: true });
+    this.emit('sfx', { name: 'coin', pos });
     this.emit('sfx', { name: 'bell', pos });
     return true;
+  }
+  // ---------- the slot machine and the mummy's shop (office, east end) ----------
+  // The slot machine: E in front of it pays a coin and pulls the lever; the prize is drawn at once and shown when the
+  // reels stop (TUNING.slotSpin). Three of a kind wins (SLOT), anything else is nothing.
+  near(p, [x, z], r) { const q = p.body.position; return !p.rag && Math.hypot(q.x - x, q.z - z) < r; }
+  atSlot(p) { return this.near(p, MORGUE.slot.use, 0.75); }
+  atShop(p) { return this.near(p, MORGUE.shop.use, 0.95); }
+  spinSlot(p) {
+    const sl = this.slot, pos = [MORGUE.slot.x - 0.3, 1.9, MORGUE.slot.z];
+    if (this.time - sl.t < TUNING.slotSpin) return;
+    if (this.coins < 1) { this.emit('toast', { text: 'No coins. Hand odd deliveries in at the windows', pos }); this.emit('sfx', { name: 'buzzer', pos }); return; }
+    this.coins--;
+    const W = { skull: 26, coin: 18, bag: 5, croc: 11, boot: 8, shovel: 8, gate: 8, crate: 10, bullet: 6 };
+    if (this.upg.boots >= 3) W.boot = 0;
+    if (this.upg.shovel >= 1) W.shovel = 0;
+    let r = this.rand() * SLOT.reduce((a, k) => a + W[k.id], 0), prize = 0;
+    for (let i = 0; i < SLOT.length; i++) { r -= W[SLOT[i].id]; if (r < 0) { prize = i; break; } }
+    let reels;
+    if (prize) reels = [prize, prize, prize];
+    else { // nothing: the reels stop on anything but three of a kind (two of a kind teases)
+      const n = SLOT.length, a = Math.floor(this.rand() * n), b = this.rand() < 0.4 ? a : (a + 1 + Math.floor(this.rand() * (n - 1))) % n;
+      let c = Math.floor(this.rand() * n); if (c === a && c === b) c = (c + 1) % n;
+      reels = [a, b, c];
+    }
+    Object.assign(sl, { t: this.time, r: reels, prize, paid: false, by: p.id });
+    this.emit('sfx', { name: 'slotPull', pos });
+  }
+  updateSlot() {
+    const sl = this.slot;
+    if (sl.paid || this.time - sl.t < TUNING.slotSpin) return;
+    sl.paid = true;
+    const M = MORGUE.slot, pos = [M.x - 0.3, 2.0, M.z], id = SLOT[sl.prize].id;
+    if (!sl.prize) { this.emit('toast', { text: 'Nothing. The skulls grin at you', pos }); this.emit('sfx', { name: 'ghostSad', pos }); return; }
+    if (id === 'coin') this.cash += 10;
+    else if (id === 'bag') this.cash += 30;
+    else if (id === 'croc') this.spawnItem(ODDITIES.findIndex((o) => o.id === (this.rand() < 0.5 ? 'crocLive' : 'crocDead')), M.use[0] - 0.4, 0.5, M.use[1] + 0.9, Math.PI / 2);
+    else if (id === 'boot') this.upg.boots++;
+    else if (id === 'shovel') this.upg.shovel = 1;
+    else if (id === 'gate') for (const g of this.gates) g.hp = Math.min(TUNING.gateHp, g.hp + 30);
+    else if (id === 'crate') { this.boards += 3; this.nails += 6; }
+    else if (id === 'bullet') for (const o of this.ents) if (o.kind === 'digger' && o.gun) o.ammo += 20;
+    this.emit('toast', { text: `${SLOT[sl.prize].label}!`, pos, big: true });
+    this.emit('sfx', { name: 'jackpot', pos });
+  }
+  openShop(p) {
+    p.shop = true;
+    this.emit('toast', { text: '"Mmmhh... guns. Cash only."', pos: [MORGUE.shop.x, 2.1, MORGUE.shop.z] });
+    this.emit('sfx', { name: 'groan', pos: [MORGUE.shop.x, 1.6, MORGUE.shop.z] });
+  }
+  buy(p, i) {
+    const it = SHOP[i], pos = [MORGUE.shop.x - 0.6, 2.0, MORGUE.shop.z];
+    if (!it || !p.shop) return;
+    p.shop = null;
+    if (!it.gun && !p.gun) { this.emit('toast', { text: 'Bullets? Buy a gun first', pos }); return; }
+    if (it.gun && p.gun >= it.gun) { this.emit('toast', { text: p.gun === 2 ? 'You have the tommy gun already' : 'You have a pistol already', pos }); return; }
+    if (this.cash < it.price) { this.emit('toast', { text: `Not enough cash: the ${it.label.toLowerCase()} is $${it.price}`, pos }); this.emit('sfx', { name: 'buzzer', pos }); return; }
+    this.cash -= it.price;
+    if (it.gun) { p.gun = it.gun; p.armed = true; }
+    p.ammo = (p.ammo || 0) + it.ammo;
+    this.emit('toast', { text: it.gun ? `${it.label}! G puts it away · click to shoot` : `+${it.ammo} bullets`, pos, big: !!it.gun });
+    this.emit('sfx', { name: 'coin', pos });
+  }
+  // A shot: a bullet goes where you look, a little aim help (TUNING.gunCone) finds the zombie (or live crocodile) there;
+  // walls stop it. A zombie hit is knocked down like a shovel blow (a special takes three); a crocodile is stunned.
+  // Bullets never hit a friend.
+  shoot(p) {
+    const cd = TUNING.gunCooldown[p.gun] || 0.3;
+    if (this.time - (p.shotT || -9) < cd) return;
+    p.shotT = this.time;
+    const b = p.body.position, eye = [b.x, b.y + 1.55, b.z];
+    if (!(p.ammo > 0)) { this.emit('toast', { text: 'Click! Out of bullets: the mummy sells more', pos: [b.x, 2.2, b.z] }); this.emit('sfx', { name: 'click', pos: eye }); return; }
+    p.ammo--;
+    const f = this.fwd(p);
+    let best = null, bestS = Infinity;
+    for (const e of this.ents) {
+      let q = null;
+      if (e.z && (e.z.mode === 'walk' || e.z.mode === 'attack')) q = e.z.body.position;
+      else if (e.kind === 'item' && e.croc && !this.holders(e) && !this.stunned(e)) q = e.body.position;
+      if (!q) continue;
+      const dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz);
+      if (d > TUNING.gunRange || d < 0.2) continue;
+      const ang = Math.acos(Math.max(-1, Math.min(1, (dx * f.x + dz * f.z) / d)));
+      if (ang > TUNING.gunCone + 0.35 / d) continue; // near ones are wider
+      const sc = ang * 8 + d * 0.05;
+      if (sc < bestS) { bestS = sc; best = e; }
+    }
+    let to = [eye[0] + f.x * TUNING.gunRange, eye[1] - 0.2, eye[2] + f.z * TUNING.gunRange];
+    if (best) {
+      const q = best.z ? best.z.body.position : best.body.position, aim = [q.x, q.y + (best.z ? 1.0 : 0.2), q.z];
+      this._ray.reset();
+      this.world.raycastClosest(new CANNON.Vec3(...eye), new CANNON.Vec3(...aim), { collisionFilterMask: G_GROUND, skipBackfaces: true }, this._ray);
+      if (this._ray.hasHit) { const hp = this._ray.hitPointWorld; to = [hp.x, hp.y, hp.z]; best = null; } // a wall in the way
+      else {
+        to = aim;
+        if (best.z) {
+          const kb = TUNING.knockBack * 0.7;
+          this.knock(best, f.x * kb, 1.4, f.z * kb);
+          this.emit('toast', { text: this.rand() < 0.5 ? 'BANG!' : 'POW!', pos: [q.x, 1.9, q.z] });
+        } else this.stunCroc(best, 3);
+        this.emit('puff', { pos: [aim[0], aim[1] + 0.2, aim[2]], kind: 1 });
+      }
+    } else {
+      this._ray.reset();
+      this.world.raycastClosest(new CANNON.Vec3(...eye), new CANNON.Vec3(...to), { collisionFilterMask: G_GROUND, skipBackfaces: true }, this._ray);
+      if (this._ray.hasHit) { const hp = this._ray.hitPointWorld; to = [hp.x, hp.y, hp.z]; }
+    }
+    this.emit('shot', { by: p.id, from: [eye[0] + f.x * 0.5, eye[1] - 0.25, eye[2] + f.z * 0.5], to, gun: p.gun });
+    this.emit('sfx', { name: p.gun === 2 ? 'tommy' : 'pistol', pos: eye });
   }
   // let go over a dug, empty grave: it is laid in the middle of the hole, long side along the grave
   itemGraveAssist(e, hand) {
@@ -1788,6 +1903,9 @@ export class Sim {
     if (left > 0) this.emit('toast', { text: `${left} bod${left > 1 ? 'ies' : 'y'} still to lay to rest from yesterday`, pos: [0, 2.4, 4] });
     this.today = 0;
     this.allDone = false;
+    const wet = this.rain;
+    this.rain = this.forceRain != null ? !!+this.forceRain : this.rand() < TUNING.rainChance; // today's weather (and tonight's)
+    if (this.rain && !wet) this.emit('toast', { text: 'Rain today. Mind the mud', pos: [0, 2.9, 4] });
     // the morning hearse: today's load (day + players - 1) and whatever could not be delivered yesterday, plus supplies
     const t = this.truck;
     t.pending = (t.pending || 0) + TUNING.bodies(this.dayN, this.crewSize());
@@ -2061,7 +2179,7 @@ export class Sim {
   // docs/concept-grave-quota.md).
   infect(p) { if (!p.infected) p.infected = { t: this.time, night: this.nightN }; }
   // knocked off its feet: back to a ragdoll, flying
-  knock(e, vx, vy, vz) {
+  knock(e, vx, vy, vz, dmg = 1) {
     const z = e.z;
     if (!z || z.mode === 'down') return false;
     if (z.def.split && e.kind === 'zombie') { // two in one coat: the blow knocks them apart, each still good for one more
@@ -2075,7 +2193,7 @@ export class Sim {
       });
       return true;
     }
-    z.hp--;
+    z.hp -= dmg;
     const fly = z.def.fly || 1;
     if (e.kind === 'zombie') {
       const xf = this.zombieXf(e, new Float32Array(NCREW * 7));
@@ -2159,6 +2277,7 @@ export class Sim {
     });
   }
   whack(p) {
+    if (p.gun && p.armed && !p.grab) { this.shoot(p); return; } // the gun is out: whacking is shooting
     if (this.time - p.swingT < SWING_TIME + 0.12) return;
     p.swingT = this.time;
     p.swingHit = false;
@@ -2170,7 +2289,7 @@ export class Sim {
     for (const e of hit) {
       const q = e.z.body.position;
       const kb = TUNING.knockBack * 1.2;
-      this.knock(e, f.x * kb + (this.rand() - 0.5) * 0.4, 2.2 + this.rand() * 0.3, f.z * kb + (this.rand() - 0.5) * 0.4);
+      this.knock(e, f.x * kb + (this.rand() - 0.5) * 0.4, 2.2 + this.rand() * 0.3, f.z * kb + (this.rand() - 0.5) * 0.4, 1 + this.upg.shovel); // iron shovels: two on a special
       this.emit('toast', { text: this.rand() < 0.5 ? 'BONK!' : 'THWACK!', pos: [q.x, 1.8, q.z] });
       this.emit('puff', { pos: [q.x, q.y + 1.0, q.z], kind: 1 });
     }
@@ -2283,6 +2402,7 @@ export class Sim {
     this.driveHeld(h);
     this.checkThrown();
     this.updateWindows();
+    this.updateSlot();
     for (const e of this.ents) if (e.kind === 'item' && e.croc) this.updateCroc(e, h);
     this.world.step(h);
     this.afterStep(h);
@@ -2327,7 +2447,7 @@ export class Sim {
     if (len > 1) { mx /= len; mz /= len; }
     const mate = p.grab && p.grab.coffin ? this.holdersOf(p.grab.ent).find((o) => o !== p) : null;
     const soloCoffin = p.grab && p.grab.coffin && !mate;
-    let speed = inp.run && !soloCoffin ? 6.2 : 3.6; // no sprinting with a coffin on your own
+    let speed = (inp.run && !soloCoffin ? 6.2 : 3.6) * (1 + 0.1 * this.upg.boots); // no sprinting with a coffin on your own; swift boots (slot machine)
     if (p.grab) {
       if (p.grab.coffin) speed = mate ? TUNING.pairCoffinSpeed : speed * 0.5; // two on a coffin: nearly a run, no stamina
       else speed *= 0.85;
@@ -2335,7 +2455,7 @@ export class Sim {
       speed *= Math.max(0.15, 1 - Math.max(0, (p.grab.stretch || 0) - 0.3) * 1.2);
     }
     // F digs (and does the other work); the left button digs too while you stand at a plot to dig or fill
-    p.digging = !!((inp.dig || (inp.lmb && this.digZone(p))) && !p.grab && p.grounded);
+    p.digging = !!((inp.dig || (inp.lmb && !(p.gun && p.armed) && this.digZone(p))) && !p.grab && p.grounded);
     if (p.digging) speed = 0;
     let tx = (f.x * mz + r.x * mx) * speed, tz = (f.z * mz + r.z * mx) * speed;
     if (soloCoffin) { // too heavy for one: the carrier staggers from side to side
@@ -2359,7 +2479,9 @@ export class Sim {
     if (inp.g !== last.g) {
       last.g = inp.g;
       const wk = this.windowNear(p);
-      if (wk && this.windows[wk].state === 'closed') this.ringBell(wk); // a shut window: E rings its bell (even with your hands full)
+      if (!p.grab && this.atSlot(p)) this.spinSlot(p); // the slot machine: a coin a pull
+      else if (!p.grab && !p.shop && this.atShop(p)) this.openShop(p); // the mummy's shop
+      else if (wk && this.windows[wk].state === 'closed') this.ringBell(wk); // a shut window: E rings its bell (even with your hands full)
       else if (p.grab) this.drop(p, true);
       else if (p.candle != null) this.candleKey(p); // the candle choice is open: light them
       else if (!p.craft && this.atBench(p) && !this.whackable(p).length) this.openBench(p); // the workbench: build a coffin
@@ -2369,15 +2491,23 @@ export class Sim {
       else if (!this.morgueKey(p)) { if (this.findGrab(p)) this.grab(p); else if (!this.candleKey(p) && inp.tc) this.whack(p); } // on a touch screen GRAB swings too
     }
     // the mouse's left button only swings the shovel (picking up and putting down is E's: no more grabbing by mistake)
-    if (inp.wk !== last.wk) { last.wk = inp.wk; if (!p.grab && !p.choose && !p.naming && p.candle == null && p.charm < 0 && !this.digZone(p)) this.whack(p); }
+    if ((inp.gn || 0) !== (last.gn || 0)) { // G: the gun out or away (the shovel back in hand)
+      last.gn = inp.gn;
+      if (p.gun) p.armed = !p.armed;
+      else this.emit('toast', { text: 'No gun. The mummy in the office sells them', pos: [b.position.x, 2.2, b.position.z] });
+    }
+    const gunOut = p.gun && p.armed && !p.grab;
+    if (gunOut && p.gun === 2 && inp.lmb && !p.digging) this.shoot(p); // the tommy gun keeps firing while the button is held
+    if (inp.wk !== last.wk) { last.wk = inp.wk; if (gunOut) this.shoot(p); else if (!p.grab && !p.choose && !p.naming && p.candle == null && p.charm < 0 && !this.digZone(p)) this.whack(p); }
     if (!p.swingHit && this.time - p.swingT >= SWING_TIME * 0.35) this.landWhack(p);
-    if (inp.th !== last.th) { last.th = inp.th; if (p.choose) p.choose = null; else if (p.naming) p.naming = null; else if (p.craft) p.craft = null; else if (p.fax) p.fax = null; else if (p.candle != null) p.candle = null; else if (p.charm >= 0) this.putCharmsBack(p); else this.throwHeld(p); }
+    if (inp.th !== last.th) { last.th = inp.th; if (p.choose) p.choose = null; else if (p.shop) p.shop = null; else if (p.naming) p.naming = null; else if (p.craft) p.craft = null; else if (p.fax) p.fax = null; else if (p.candle != null) p.candle = null; else if (p.charm >= 0) this.putCharmsBack(p); else this.throwHeld(p); }
+    if (p.shop && !this.atShop(p)) p.shop = null; // walked away from the counter
     if (p.candle != null) this.readCandleInput(p);
     // the charm in hand: cw is the client's pick (wheel, keys 1-4 or a tap); not while a blessing is under way
     if (p.charm >= 0 && !p.chant && Number.isFinite(inp.cw)) p.charm = ((Math.round(inp.cw) % RITES.length) + RITES.length) % RITES.length;
     if (p.chant) this.updateChant(p);
     // a pick from the outfit choice: pk counts the picks, pv is the outfit (index into OUTFITS)
-    if (inp.pk !== last.pk) { last.pk = inp.pk; if (p.choose) this.pickOutfit(p, inp.pv); else if (p.naming) this.pickName(p, inp.pv); }
+    if (inp.pk !== last.pk) { last.pk = inp.pk; if (p.choose) this.pickOutfit(p, inp.pv); else if (p.shop) this.buy(p, inp.pv); else if (p.naming) this.pickName(p, inp.pv); }
     if (inp.qk !== last.qk) { last.qk = inp.qk; if (p.fax) this.finishFax(p, +inp.qv || 0, +inp.qm || 0); else this.finishBench(p, +inp.qv || 0); } // the timing game's result
 
     if (p.digging) this.doWork(p, h); // dig, fill, close a lid, nail it, repair
@@ -2577,7 +2707,10 @@ export class Sim {
       if (p.grab.ent.kind === 'note') return 'Reading their note · E to put it down · N keeps it on screen';
       return 'Lay them in a coffin · E to drop · Right-click to throw';
     }
-    if (this.whackable(p).length) return 'Click to whack!';
+    if (this.whackable(p).length) return p.gun && p.armed ? 'Click to shoot!' : 'Click to whack!';
+    if (p.shop) return `Cash $${this.cash}: wheel and E, or keys 1-3 · Q to cancel`;
+    if (this.atSlot(p)) return this.time - this.slot.t < TUNING.slotSpin ? 'The reels spin...' : `E: pull the lever (1 coin · you have ${this.coins})`;
+    if (this.atShop(p)) return `E: the mummy's shop (cash $${this.cash})`;
     const m = this.morgueHint(p);
     if (m) return m;
     if (p.candle != null) return 'Candles: wheel to choose · E to confirm, step by step · Q: back';
@@ -2644,7 +2777,9 @@ export class Sim {
     const ev = this.events;
     this.events = [];
     return {
-      score: this.score, buried: this.buried, cash: this.cash, coffins: this.coffinStock, quota: [this.today, this.dayTotal()], nodel: this.noDelivery ? 1 : 0,
+      score: this.score, buried: this.buried, cash: this.cash, coins: this.coins, rain: this.rain ? 1 : 0, upg: [this.upg.boots, this.upg.shovel],
+      // the slot machine: [seconds since the pull, reel 1, 2, 3, the prize (index into SLOT)]
+      slot: [+Math.min(99, this.time - this.slot.t).toFixed(2), ...this.slot.r, this.slot.prize], coffins: this.coffinStock, quota: [this.today, this.dayTotal()], nodel: this.noDelivery ? 1 : 0,
       // per gate: HP, open (1) or shut, boards nailed on so far, repair progress 0..1
       gates: this.gates.map((g) => [Math.round(g.hp), g.open ? 1 : 0, g.patches, +(g.work / TUNING.gateRepairTime).toFixed(2)]),
       // the game is lost: [days survived, bodies buried, why] once the moment has passed (TUNING.defeatDelay)
@@ -2673,6 +2808,7 @@ export class Sim {
       bed: this.cargoInBed().map((e) => e.id), // bodies riding in the hearse: not drawn (the doors stay shut), counted on the hatch sign
       players: this.ents.filter((e) => e.kind === 'digger').map((e) => ({
         id: e.id, name: e.name, color: e.color, hint: e.hint, rag: !!e.rag, dig: e.digging && (e.tool === 'dig' || e.tool === 'fill'),
+        gun: e.gun || 0, arm: e.gun && e.armed ? 1 : 0, ammo: e.ammo || 0, shop: e.shop ? 1 : 0, // the gun owned (1 pistol, 2 tommy gun), out, bullets; the shop's list is open
         choose: e.choose ? 1 : 0, card: e.card || null, // choose: the outfit choice is open
         nm: e.naming ? e.naming.names : null, // the registry desk's choice of names is open
         memo: e.card ? null : e.memo || null, // the last note this digger saw (shown on demand with the note key)

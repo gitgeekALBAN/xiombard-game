@@ -21,7 +21,7 @@ function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); }
 // The controls, one per line (keyboard and mouse; the touch buttons say what they do themselves).
 const CONTROLS = [
   ['W A S D', 'move'], ['Shift', 'run'], ['Space', 'jump'], ['Mouse', 'look around'],
-  ['E', 'pick up, put down, use a station'], ['Click', 'swing the shovel (hold at a plot: dig)'], ['F (hold)', 'work: dig, lid, nails, fill, repair'],
+  ['E', 'pick up, put down, use a station'], ['Click', 'swing the shovel (hold at a plot: dig) · shoot'], ['G', 'gun out / away'], ['F (hold)', 'work: dig, lid, nails, fill, repair'],
   ['Q', 'throw / cancel'], ['N', 'read the delivery note'], ['1-5', 'pick in a choice'], ['R', 'go limp'],
   ['V', 'first / third person'], ['U', 'stuck? wriggle free'], ['Esc', 'menu and settings'],
 ];
@@ -75,12 +75,14 @@ export function createUI(ctx) {
       html += row('<small>Changes apply at once · Esc closes</small>', 'note');
     } else {
       html += `<div class="gq-title"><button class="gq-back" data-go="main">‹</button> How to play</div>`;
-      const steps = ['Take the body in at the hatch (E)', 'Print its delivery note on the fax in the office (E, then W A S D as the beeps reach the head: a missed beep smears that line)', 'Read the note (N)', 'Registry desk: write the name tag', 'Dressing table: pick the outfit on the note',
+      const steps = ['Take the body in at the hatch (E)', 'Print its delivery note on the fax in the office (E, then A S D as the beeps fall onto the print line: a missed beep smears that line)', 'Read the note (N)', 'Registry desk: write the name tag', 'Dressing table: pick the outfit on the note',
         'Chapel: bless with the charm on the note', 'Build coffins at the workbench in the workshop (E, then W A S D in time as the nails fly in)',
         'Lay them in a coffin, close the lid (F), nail it if you can spare nails', 'Carry it to a dug grave and fill it (F)',
         'Light the candles the note asks for: a happy ghost means a quiet grave', 'Bury them all before sunset: every mistake rises at night',
         'At night: guard the two gates (hold F to repair: 1 board, 2 nails). A broken gate loses the run',
-        'A friend knocked out? Pull them up with E (or bring them round with the shovel)'];
+        'A friend knocked out? Pull them up with E (or bring them round with the shovel)',
+        'Odd deliveries at the right window pay coins: spin the slot machine in the office for cash, crocodiles and upgrades',
+        'The mummy in the office sells a pistol and a tommy gun for cash (G: gun out, click: shoot)'];
       html += steps.map((t, i) => row(`<span class="gq-num">${i + 1}</span><span>${esc(t)}</span>`, 'step')).join('');
     }
     el.innerHTML = html;
@@ -122,7 +124,7 @@ export function createUI(ctx) {
     const [today, quota] = st.quota || [0, 0];
     const day = st.phase ? st.phase[2] : 1, night = st.phase && st.phase[0];
     const me = st.players.find((p) => p.id === myId);
-    const key = JSON.stringify([today, quota, day, night, st.buried, st.score, st.nails, st.boards, st.cash, st.coffins, st.gates, me && me.inf, st.players.map((p) => [p.id, p.name, p.color])]);
+    const key = JSON.stringify([today, quota, day, night, st.buried, st.score, st.nails, st.boards, st.cash, st.coins, me && me.gun, me && me.ammo, st.upg, st.coffins, st.gates, me && me.inf, st.players.map((p) => [p.id, p.name, p.color])]);
     if (key === lastTasks) return;
     lastTasks = key;
     const pct = quota ? Math.min(1, today / quota) : 0;
@@ -133,8 +135,9 @@ export function createUI(ctx) {
       + `<div class="task">${(st.gates || []).map(([hp], i) => `<div class="line"><span>${i ? 'East' : 'West'} gate</span><b>${hp} / 100</b></div>${bar(hp / 100, hp > 66 ? 'done' : hp > 33 ? '' : 'low')}`).join('')}</div>`
       + `<div class="task"><div class="line"><span>Laid to rest</span><b>${st.buried ?? 0}</b></div><div class="line"><span>Peace points</span><b>${st.score ?? 0}</b></div></div>`
       + '<div class="gq-head">Supplies</div>'
-      + `<div class="task res"><span>Nails <b>${st.nails ?? 0}</b></span><span>Boards <b>${st.boards ?? 0}</b></span><span>Cash <b>$${st.cash ?? 0}</b></span></div>`
-      + `<div class="task res"><span>Coffins in stock <b>${st.coffins ?? 0}</b></span></div>`
+      + `<div class="task res"><span>Nails <b>${st.nails ?? 0}</b></span><span>Boards <b>${st.boards ?? 0}</b></span><span>Cash <b>$${st.cash ?? 0}</b></span><span>Coins <b>${st.coins ?? 0}</b></span></div>`
+      + (st.upg && (st.upg[0] || st.upg[1]) ? `<div class="task res">${st.upg[0] ? `<span>Swift boots <b>${st.upg[0]}</b></span>` : ''}${st.upg[1] ? '<span>Iron shovels</span>' : ''}</div>` : '')
+      + `<div class="task res"><span>Coffins in stock <b>${st.coffins ?? 0}</b></span>${me && me.gun ? `<span>${me.gun === 2 ? 'Tommy' : 'Pistol'} <b>${me.ammo}</b></span>` : ''}</div>`
       + `<div class="gq-head">Crew</div><ul class="crew">${st.players.map((p) => `<li style="--c:${p.color}">${esc(p.name)}${p.id === myId ? ' <em>you</em>' : ''}</li>`).join('')}</ul>`
       + `<div class="health ${me && me.inf ? 'sick' : ''}">${me && me.inf ? '☣ infected' : '♥ healthy'}</div>`;
   };

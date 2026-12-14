@@ -20,14 +20,22 @@ const LOOKS = {
     patches: [[0.5, 0.48, 0.05, 0.045, '#c63a2f'], [-0.55, 0.38, 0.045, 0.055, '#2f8f8a'], [2.6, 0.5, 0.06, 0.05, '#8e44ad']],
     colors: { skin: '#e9e2ea', scarf: '#d9a92e', hat: '#5a3a2a', band: '#8a5a3a', mitten: '#6a4a3a', leg: '#7a6a5a', boot: '#3a2a22', nose: '#b9aeb8', hair: '#8a8490' },
   },
+  // the mummy who keeps the shop in the office's north-east corner: tall and thin, wound in linen from the crown down
+  // (suit 6 paints the bandages, on the head too), a little maroon felt hat on top
+  mummy: {
+    bean: [0.44, 0.2, 0.72, 0.15], head: [0.84, 0.165, 0.92], shoulder: [0.2, 0.64, 0], hand: [0.44, 0.44, 0.02], arm: [0.032, 0.048],
+    leg: [0.08, 0.15, 0.03, 0.08], hat: [0.955, 0.12, 0.1, 0.09], hat2: [0, 0.025, 0.004, 0], scarf: [0.66, 0.17, 0.03, 0.2], tail: [0.2, 9, 0.03],
+    suit: [6, '#ddd2b4', '#9a8358'],
+    colors: { skin: '#e2d8bc', scarf: '#c9b98f', hat: '#7a2433', band: '#d9a92e', mitten: '#d6cbac', leg: '#d6cbac', boot: '#cfc3a2', nose: '#b9ad8e' },
+  },
 };
 
-// A clerk standing behind a counter at (x, z), facing +z (into the hall), head about at headY.
+// A clerk standing behind a counter at (x, z), facing +z (into the hall; turned by yaw), head about at headY.
 // update(dt, time, up) poses them (up: 0 sunk out of sight behind the counter .. 1 standing at the window);
 // setMood(m) sets the face: 0 waiting, 1 pleased, 2 cross.
-export function buildClerk(kind, scene, x, z, headY) {
+export function buildClerk(kind, scene, x, z, headY, yaw = 0) {
   const look = LOOKS[kind];
-  const rig = humanRig({ look, rig: lookRig(look) }, CREW_SCALE, kind === 'police' ? 101 : 102);
+  const rig = humanRig({ look, rig: lookRig(look) }, CREW_SCALE, kind === 'police' ? 101 : kind === 'lost' ? 102 : 103);
   const crew = buildCrew(rig);
   const root = new THREE.Group();
   for (const g of crew.groups) root.add(g);
@@ -46,7 +54,7 @@ export function buildClerk(kind, scene, x, z, headY) {
       if (!root.visible) return;
       s.t = time;
       const bob = mood === 1 ? Math.abs(Math.sin(time * 7)) * 0.05 : 0;
-      m.makeTranslation(x, feetY - (1 - up) * 0.9 + bob, z);
+      m.makeRotationY(yaw).setPosition(x, feetY - (1 - up) * 0.9 + bob, z);
       crewPose(rig, m, s, out);
       crew.groups.forEach((g, i) => { g.position.fromArray(out, i * 7); g.quaternion.fromArray(out, i * 7 + 3); });
       crew.update(false);
