@@ -83,6 +83,7 @@ export const MORGUE = {
     { c: [12.6, 0.85, 10.6], h: [0.26, 0.85, 0.45], kind: 'shelf' },
     { c: [6.4, 0.25, 6.5], h: [0.9, 0.25, 0.25], kind: 'bench' },
     { c: [12.6, 0.8, 6.62], h: [0.3, 0.8, 0.34], kind: 'slot' },
+    { c: [12.55, 0.22, 7.27], h: [0.2, 0.22, 0.2], kind: 'sack' }, // the crew's coins for the slot machine, in a sack beside it
     { c: [11.5, 0.5, 11.75], h: [0.26, 0.5, 0.58], kind: 'counter' },
   ],
   lamps: [[-3.6, 9.4], [1.2, 9.4], [5.9, 9.4], [10.2, 9.4], [-8.4, 9.4]], // over the stations; the last one over the bier

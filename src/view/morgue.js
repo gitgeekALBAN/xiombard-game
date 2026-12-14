@@ -292,6 +292,13 @@ export function buildMorgue(scene, batch) {
       for (let i = 0; i < 7; i++) w(G.sph, spec(i % 2 ? '#ffd65a' : '#ff6a4a', { rim: 2 }), M([x - hx + 0.02, 1.5 + Math.sin(i / 6 * Math.PI) * 0.12, z - 0.24 + i * 0.08], [0, 0, 0], 0.022), 0); // bulbs
       w(G.cyl6, MAT.iron, M([x - 0.05, 1.0, z + hz + 0.03], [Math.PI / 2, 0, 0], [0.05, 0.06, 0.05]), 0.006); // the lever's hub
       for (const sz of [-1, 1]) w(G.box, plum, M([x, 0.03, z + sz * (hz - 0.06)], [0, 0, 0], [hx * 2 + 0.06, 0.06, 0.1]), 0.008); // feet
+    } else if (o.kind === 'sack') { // a fat burlap sack, tied at the neck with a rope, a little slumped, coins peeking out
+      const burlap = spec('#b8965f', { rim: 0.8 }), rope = spec('#e2cc94'), gold = spec('#f0c060', { rim: 1.6 });
+      w(G.sph, burlap, M([x, 0.24, z], [0, 0.4, 0.06], [0.26, 0.25, 0.23]), 0.014);
+      w(G.cone6, burlap, M([x + 0.01, 0.54, z], [0, 0.2, 0.08], [0.1, 0.16, 0.1]), 0.01); // the gathered neck
+      w(G.cyl6, rope, M([x + 0.01, 0.5, z], [0, 0, 0.08], [0.085, 0.035, 0.085]), 0.006); // the rope round it
+      w(G.cone6, burlap, M([x + 0.03, 0.66, z], [Math.PI, 0.5, 0.3], [0.13, 0.09, 0.13]), 0.01); // the open frilled top
+      for (let i = 0; i < 3; i++) w(G.cyl6, gold, M([x + 0.02 + i * 0.03, 0.7 + i * 0.012, z - 0.03 + i * 0.03], [0.5 + i * 0.4, i, 0.3], [0.045, 0.01, 0.045]), 0.004); // coins on top
     } else if (o.kind === 'counter') { // the mummy's counter: planks, a brass rail, a little bell, ammo boxes on top
       w(G.box, MAT.board, M([x, hy * 2 - 0.03, z], [0, 0, 0], [hx * 2 + 0.06, 0.06, hz * 2 + 0.04]), 0.012);
       w(G.box, MAT.boardDark, M([x, hy - 0.03, z], [0, 0, R.range(-0.01, 0.01)], [hx * 2, hy * 2 - 0.06, hz * 2]), 0.012);
@@ -480,7 +487,37 @@ export function buildMorgue(scene, batch) {
       const m = new THREE.Mesh(g, signMat); m.position.set(...pos); m.rotation.y = -Math.PI / 2; m.name = 'office-sign'; return m;
     };
     const signs = [sign(0, [Mg.x1 - Mg.t - 0.02, 2.45, SH.z - 0.1]), sign(1, [Mg.x1 - Mg.t - 0.02, 2.3, S.z])];
-    scene.add(reels, lever, ...wall, ...signs);
+    // the coin sack beside the machine: a tag on its rope says how many coins the crew has, and loose coins lie spilled
+    // round it, more of them the more there are (none when the sack is empty)
+    const sk = Mg.office.find((o) => o.kind === 'sack');
+    const tc = document.createElement('canvas'); tc.width = 128; tc.height = 96;
+    const ttex = new THREE.CanvasTexture(tc); ttex.colorSpace = THREE.SRGBColorSpace;
+    const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.165), new THREE.MeshBasicMaterial({ map: ttex, fog: true, side: THREE.DoubleSide }));
+    tag.position.set(sk.c[0] - 0.26, 0.4, sk.c[2] - 0.06); tag.rotation.set(0, -Math.PI / 2 + 0.35, -0.12);
+    tag.name = 'coin-tag';
+    const coinGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.012, 12), coinMat = toon('#ffd65a');
+    const loose = Array.from({ length: 10 }, (_, i) => {
+      const a = 1.6 + i * 0.55, r = 0.3 + (i % 3) * 0.07;
+      const c = new THREE.Mesh(coinGeo, coinMat);
+      c.position.set(sk.c[0] + Math.cos(a) * r, 0.03 + (i % 4 === 3 ? 0.008 : 0), sk.c[2] + Math.sin(a) * r);
+      c.rotation.set((i % 5) * 0.08, i, (i % 3) * 0.1);
+      c.visible = false; c.name = 'coin';
+      scene.add(c);
+      return c;
+    });
+    let coinsShown = -1;
+    const paintCoins = (n) => {
+      if (n === coinsShown) return;
+      coinsShown = n;
+      const g = tc.getContext('2d');
+      g.fillStyle = '#e9dcbc'; g.fillRect(0, 0, 128, 96); g.strokeStyle = '#6a4a52'; g.lineWidth = 6; g.strokeRect(3, 3, 122, 90);
+      g.fillStyle = '#231d33'; g.textAlign = 'center'; g.font = 'bold 20px Georgia, serif'; g.fillText('COINS', 64, 30);
+      g.font = 'bold 46px Georgia, serif'; g.fillText(String(n), 64, 80);
+      ttex.needsUpdate = true;
+      loose.forEach((c, i) => { c.visible = i < Math.min(loose.length, n); });
+    };
+    paintCoins(0);
+    scene.add(reels, lever, ...wall, ...signs, tag);
     const mummy = buildClerk('mummy', scene, SH.x, SH.z, 1.75, -Math.PI / 2);
     mummy.setMood(0);
     // the reels: SLOT's symbols, drawn simply in a cell each
@@ -520,6 +557,7 @@ export function buildMorgue(scene, batch) {
     };
     paint(99);
     return {
+      coins(n) { paintCoins(n | 0); },
       set(slot) { if (!slot) return; if (slot[0] < st[0] - 0.5) leverT = 0; st = slot; recv = performance.now() / 1000; },
       update(dt, time) {
         const et = st[0] + (performance.now() / 1000 - recv), key = et < STOP[2] + 2.5 ? Math.floor(et * 30) : 'still' + st.join();
@@ -643,7 +681,7 @@ export function buildMorgue(scene, batch) {
     },
     // per frame: the shutter rolls up when open (and rattles while the clerk is on the way), the clerk steps up to the
     // counter, the portal swirls
-    setSlot(slot) { office.set(slot); },
+    setSlot(slot, coins) { office.set(slot); office.coins(coins); },
     updateWindows(dt, time) {
       shafts.update(time);
       office.update(dt, time);
