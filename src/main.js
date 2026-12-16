@@ -322,7 +322,7 @@ function renderCard(me) {
     const [a, b] = blotSpan(text, c.seed || 0, line);
     return escapeHtml(text.slice(0, a)) + `<span class="blot">${escapeHtml(text.slice(a, b))}</span>` + escapeHtml(text.slice(b));
   };
-  el.innerHTML = `<h3>DELIVERY NOTE</h3><div class="who">${bl(c.name, 0)}</div><div>wants: ${bl(c.suit.toLowerCase(), 1)}</div>`
+  el.innerHTML = `<h3>DELIVERY NOTE</h3><div class="who">${c.anon ? `<small>toe tag:</small> ${escapeHtml(c.name)}` : bl(c.name, 0)}</div><div>wants: ${bl(c.suit.toLowerCase(), 1)}</div>`
     + `<div>blessing: ${bl(c.rite, 2)} · candles: ${bl(c.cand, 3)}</div><ul>`
     // a smeared line gives no tick or cross: the crew has to guess what it said
     + li(!(c.blot & 1) && c.tagOk, c.tag ? `toe tag: ${escapeHtml(c.tag)}` : 'registry desk: the toe tag', !(c.blot & 1) && c.tag && !c.tagOk)

@@ -254,6 +254,16 @@ export class Sim {
     b.ent = e;
     return e;
   }
+  // The shredder by the fax: a note let go over it (or one that lands in its mouth) is gone, chewed into strips.
+  atShredder(q, m = 0.1) { const S = MORGUE.shredder; return Math.abs(q.x - S.x) < 0.2 + m && Math.abs(q.z - S.z) < 0.16 + m && q.y < S.top + 0.9; }
+  shred(n) {
+    const S = MORGUE.shredder;
+    for (const p of this.holdersOf(n)) p.grab = null;
+    this.removeEnt(n);
+    this.emit('sfx', { name: 'shred', pos: [S.x, S.top, S.z] });
+    this.emit('puff', { pos: [S.x, S.top + 0.1, S.z], kind: 0 });
+    this.emit('toast', { text: `Shredded: ${n.name}'s note`, pos: [S.x, S.top + 0.9, S.z] });
+  }
   notesOf(body) { return this.ents.filter((e) => e.kind === 'note' && e.of === body.id); }
 
   // ---------- odd deliveries ----------
@@ -877,6 +887,7 @@ export class Sim {
     let mate = g.coffin && this.holdersOf(g.ent)[0];
     if (mate && assist && this.gravePlot(g.ent)) { this.drop(mate); mate = null; } // let go over a dug grave: both hands off, in it goes
     if (mate) mate.grab.end = 0; // the one left holding it takes it across the chest again
+    if (g.ent.kind === 'note' && this.atShredder(p.hand.position, 0.45)) { this.shred(g.ent); return; }
     if (assist && g.ent.kind === 'corpse' && !this.coffinAssist(g.ent, p.hand.position)) this.tableAssist(g.ent, p.hand.position);
     if (assist && g.ent.kind === 'coffin' && !mate) this.graveAssist(g.ent);
     if (assist && g.ent.kind === 'item') { const k = this.windowAt(p.hand.position); if (!(k && this.handIn(g.ent, k)) && !this.itemCoffinAssist(g.ent, p.hand.position)) this.itemGraveAssist(g.ent, p.hand.position); }
@@ -1165,7 +1176,7 @@ export class Sim {
     plot.cand = who.cand; plot.candles = null; plot.candleScored = false;
     plot.baseUnrest = plot.unrest; plot.unrest += 1; // no candles yet (see candleKey)
     this.removeEnt(coffin);
-    for (const n of this.ents.filter((e) => e.kind === 'note' && e.of === who.id)) this.removeEnt(n); // laid to rest: the paperwork goes with them
+    // their note stays where it was (the candles are still to come): the shredder by the fax takes it when it is done with
     plot.buried = true;
     plot.buriedAt = this.time;
     plot.fill = 0;
@@ -1859,7 +1870,9 @@ export class Sim {
   cardFor(p) {
     const card = (o, more) => ({ name: o.name, suit: outfitLabel(o.suit), tag: o.tag, outfit: outfitLabel(o.outfit), tagOk: o.tag === o.name, suitOk: o.outfit === o.suit,
       rite: riteLabel(o.rite), blessed: o.blessed ? riteLabel(o.blessed) : '', riteOk: !!o.blessed && o.blessed === o.rite, cand: candleLabel(o.cand), blot: o.blot || 0, seed: o.seed, ...more });
-    if (p.grab && p.grab.ent.kind === 'corpse' && !p.grab.ent.z) return card(p.grab.ent, { stage: 'held' });
+    // a body itself shows no name (that is what the note and the toe tag are for): only its tag, if it has one
+    const anon = (o, more) => card(o, { ...more, name: o.tag || 'no toe tag yet', anon: 1 });
+    if (p.grab && p.grab.ent.kind === 'corpse' && !p.grab.ent.z) return anon(p.grab.ent, { stage: 'held' });
     if (p.grab && p.grab.ent.kind === 'note') { // reading a note: what it asks for, and how its body is doing if it is still around
       const n = p.grab.ent, b = this.byId(n.of);
       return card(b && b.kind === 'corpse' ? b : { ...n, outfit: 'shroud' }, { stage: 'note' });
@@ -1869,10 +1882,10 @@ export class Sim {
     for (const e of this.ents) {
       if (e.kind === 'corpse' && !e.z) {
         const d = e.bodies[0].position.distanceTo(f);
-        if (d < bd) { bd = d; best = card(e, { stage: this.ents.some((c) => c.kind === 'coffin' && this.coffinContents(c) === e) ? 'coffin' : 'loose' }); }
+        if (d < bd) { bd = d; best = anon(e, { stage: this.ents.some((c) => c.kind === 'coffin' && this.coffinContents(c) === e) ? 'coffin' : 'loose' }); }
       } else if (e.kind === 'coffin' && e.passenger && e.passenger.item == null) {
         const d = e.body.position.distanceTo(f);
-        if (d < bd) { bd = d; best = card(e.passenger, { stage: e.lid === 2 ? 'nailed' : 'closed' }); }
+        if (d < bd) { bd = d; best = anon(e.passenger, { stage: e.lid === 2 ? 'nailed' : 'closed' }); }
       }
     }
     return best;
@@ -2699,6 +2712,7 @@ export class Sim {
     // a fresh coffin comes in from the stockroom whenever the stock table is clear
     if (Math.floor(this.time / 2) !== Math.floor((this.time - h) / 2)) this.restockCoffin();
     if (Math.floor(this.time * 5) !== Math.floor((this.time - h) * 5)) {
+      for (const n of this.ents.filter((o) => o.kind === 'note' && !this.holders(o) && this.atShredder(o.body.position))) this.shred(n); // thrown in, or slid in
       for (const e of this.ents) if (e.kind === 'digger') { this.checkWardrobe(e); this.checkNames(e); this.checkBench(e); this.checkFax(e); this.checkCharms(e); this.checkCandles(e); e.hint = this.hintFor(e); e.card = e.rag ? null : this.cardFor(e); if (e.card) e.memo = e.card; }
     }
   }
@@ -2788,7 +2802,7 @@ export class Sim {
       : 'Hand it in at Lost & Found or Police! (office) · or bury it quietly for cash';
     if (p.grab) {
       if (p.grab.coffin) return this.holders(p.grab.ent) > 1 ? 'Teamwork! Walk in file and drop it into a dug grave.' : 'Heavy! Stand still to rest, or get a friend on the other end.';
-      if (p.grab.ent.kind === 'note') return 'Reading their note · E to put it down · N keeps it on screen';
+      if (p.grab.ent.kind === 'note') return this.atShredder(p.hand.position, 0.45) ? 'E: shred this note' : 'Reading their note · E to put it down · N keeps it on screen';
       return 'Lay them in a coffin · E to drop · Right-click to throw';
     }
     if (this.whackable(p).length) return p.gun && p.armed ? 'Click to shoot!' : 'Click to whack!';

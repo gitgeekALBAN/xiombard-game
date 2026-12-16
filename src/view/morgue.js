@@ -293,6 +293,18 @@ export function buildMorgue(scene, batch) {
       for (let i = 0; i < 7; i++) w(G.sph, spec(i % 2 ? '#ffd65a' : '#ff6a4a', { rim: 2 }), M([x - hx + 0.02, 1.5 + Math.sin(i / 6 * Math.PI) * 0.12, z - 0.24 + i * 0.08], [0, 0, 0], 0.022), 0); // bulbs
       w(G.cyl6, MAT.iron, M([x - 0.05, 1.0, z + hz + 0.03], [Math.PI / 2, 0, 0], [0.05, 0.06, 0.05]), 0.006); // the lever's hub
       for (const sz of [-1, 1]) w(G.box, plum, M([x, 0.03, z + sz * (hz - 0.06)], [0, 0, 0], [hx * 2 + 0.06, 0.06, 0.1]), 0.008); // feet
+    } else if (o.kind === 'shredder') { // the paper shredder by the fax: a plum bin, an iron head with a slot on top, strips
+      const plum = spec('#4a3258', { rim: 1.1 }), iron = MAT.iron, brass = spec('#c9a24a', { rim: 1.4 }), dark = spec('#120e18'), paper = spec('#ece2c6');
+      w(G.box, plum, M([x, 0.25, z], [0, 0.04, -0.02], [0.38, 0.5, 0.3]), 0.012); // the bin, a little crooked
+      w(G.box, brass, M([x, 0.03, z], [0, 0.04, 0], [0.41, 0.04, 0.33]), 0.006); // its foot band
+      w(G.box, dark, M([x, 0.27, z - 0.152], [0, 0.04, 0], [0.24, 0.28, 0.01]), 0); // the window in front...
+      for (let i = 0; i < 7; i++) w(G.box, paper, M([x - 0.1 + i * 0.033, 0.2 + (i % 3) * 0.03, z - 0.154], [0, 0, (i % 2 ? 0.25 : -0.2)], [0.012, 0.22, 0.006]), 0); // ...full of strips
+      w(G.box, iron, M([x, 0.57, z], [0, 0.04, 0], [0.42, 0.14, 0.33]), 0.01); // the cutting head
+      w(G.box, dark, M([x, 0.642, z], [0, 0.04, 0], [0.3, 0.008, 0.03]), 0); // the slot the notes go in
+      w(G.box, brass, M([x, 0.645, z + 0.06], [0, 0.04, 0], [0.34, 0.012, 0.02]), 0); // a brass lip behind it
+      for (let i = 0; i < 3; i++) w(G.box, paper, M([x - 0.06 + i * 0.05, 0.665, z + (i - 1) * 0.004], [0.05 * i, 0, 0.1 - i * 0.1], [0.012, 0.05, 0.004]), 0); // strips sticking up
+      w(G.sph, spec('#6ad26a', { rim: 2 }), M([x + 0.15, 0.6, z - 0.168], [0, 0, 0], 0.018), 0); // the green lamp
+      w(G.cyl6, brass, M([x - 0.14, 0.58, z - 0.17], [Math.PI / 2, 0, 0], [0.025, 0.02, 0.025]), 0); // the switch
     } else if (o.kind === 'sack') { // a fat burlap sack, tied at the neck with a rope, a little slumped, coins peeking out
       const burlap = spec('#b8965f', { rim: 0.8 }), rope = spec('#e2cc94'), gold = spec('#f0c060', { rim: 1.6 });
       w(G.sph, burlap, M([x, 0.24, z], [0, 0.4, 0.06], [0.26, 0.25, 0.23]), 0.014);

@@ -94,6 +94,8 @@ const SOUNDS = {
   tommy: (v) => { noise(0.08, 3200, 0.7 * v); tone('sine', 140, 60, 0.07, 0.45 * v); },
   click: (v) => { tone('square', 2200, 1800, 0.02, 0.15 * v); },
   faxBeep: (v) => { [1300, 2100, 1700, 980, 2400].forEach((f, i) => tone('sine', f, f * 1.02, 0.09, 0.07 * v, i * 0.1)); },
+  // the shredder by the fax: a grinding motor chewing a card into strips
+  shred: (v) => { tone('sawtooth', 95, 88, 0.9, 0.1 * v); for (let i = 0; i < 9; i++) noise(0.06, 1800 + (i % 3) * 500, 0.16 * v, i * 0.09); },
   faxPrint: (v) => { for (let i = 0; i < 10; i++) noise(0.04, 2400, 0.12 * v, i * 0.07); tone('square', 220, 200, 0.7, 0.03 * v); },
   // the last seconds before sunset: a heartbeat, lub-dub: two soft, muffled low thumps, the second a little higher
   // and quieter (no click on top, so it does not read as a footstep)

@@ -73,6 +73,7 @@ export const MORGUE = {
   rack: { x: -12.86, z0: 9.85, dz: 0.58, y: 1.5 }, // the outfits on show by the dressing table (west wall)
   crate: { x: 12.3, z: 8.2, hx: 0.45, hy: 0.35, hz: 0.35 }, // nails and boards, in the office
   fax: { x: 8.75, z: 11.62, y: 0.8 }, // the old fax on the clerk's desk: the delivery notes come in on it
+  shredder: { x: 9.78, z: 11.78, top: 0.74 }, // beside the desk, east of the fax: a note put down on it is shredded
   // the slot machine in the south-east corner (a coin a spin) and the mummy's shop counter in the north-east corner:
   // E in front of either (the spot a digger stands on)
   slot: { x: 12.6, z: 6.62, use: [11.95, 6.7] },
@@ -80,6 +81,7 @@ export const MORGUE = {
   shop: { x: 12.4, z: 11.75, use: [10.85, 11.75] },
   office: [ // clerk's desk, the stocked shelves, the slot machine and the shop counter in the east end: furniture you bump into
     { c: [8.6, 0.4, 11.5], h: [0.85, 0.4, 0.4], kind: 'desk' },
+    { c: [9.78, 0.32, 11.78], h: [0.2, 0.32, 0.16], kind: 'shredder' }, // MORGUE.shredder: old notes go in its mouth
     { c: [12.6, 0.85, 9.6], h: [0.26, 0.85, 0.45], kind: 'shelf' },
     { c: [12.6, 0.85, 10.6], h: [0.26, 0.85, 0.45], kind: 'shelf' },
     { c: [6.4, 0.25, 6.5], h: [0.9, 0.25, 0.25], kind: 'bench' },

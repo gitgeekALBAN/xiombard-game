@@ -87,6 +87,10 @@ the gun in the hand for others and in `vmScene` for yourself, with a kick.
 **Rain (decided 2026-12-14):** a day turns wet with `TUNING.rainChance` (`sim.rain`, rolled in `startDay`, `?rain=1|0`
 forces it): streaks around the camera moved by the vertex shader (`view/rain.js`, never inside the morgue), a thicker
 haze and a greyer grade, and a looped hiss (`setRain` in `audio.js`, duller indoors).
+**Notes outlive the burial (decided 2026-12-16):** a buried body's note stays where it was left (the candles come after);
+a **shredder** stands beside the clerk's desk east of the fax (`MORGUE.shredder`): a note let go over it, or thrown into it, is
+shredded (`shred` in the sim). The HUD card of a body you stand by or carry never shows the real name, only its toe tag
+(`anon` in `cardFor`): the name is on the note.
 **The delivery note on demand:** N (NOTE on a touch screen) pins the last note you saw open (`memo` per player in the
 state), wherever you are. **A blessing can be redone:** with a blessed body on the bier, hold F to take the charms again.
 **The loop (decided 2026-11-26, the "Coffin Crew" spec, iteration 1):** the day presses with time, the night matters, and
